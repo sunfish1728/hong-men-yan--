@@ -1,0 +1,2260 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>8-bit鴻門求生記</title>
+<style>
+:root {
+  --bg: #121018;
+  --border-gold: #e6c27a;
+  --border-dark: #0a101d;
+  --text: #fff8e7;
+  --heart: #ff6b81;
+  --fire: #ff9f43;
+  --hp: #2ecc71;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  display: flex; justify-content: center; align-items: center;
+}
+#app {
+  width: 100%; max-width: 480px; height: 100dvh;
+  background: #1a1a2e; display: flex; flex-direction: column;
+  position: relative; border-left: 2px solid #2c2c44; border-right: 2px solid #2c2c44;
+}
+/* HUD 狀態列 */
+#hud {
+  background: linear-gradient(180deg, #162447, #0f172a);
+  border-bottom: 2px solid var(--border-gold);
+  padding: 5px 10px;
+  display: flex; flex-direction: column; gap: 3px;
+  font-size: 11px; font-weight: bold; z-index: 10;
+}
+.hud-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.stat-group { display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; }
+.bar-wrap { display: flex; align-items: center; gap: 2px; }
+.bar-bg {
+  width: 36px; height: 8px; background: #000; border: 1px solid #888; border-radius: 2px; overflow: hidden;
+  transition: width 0.3s;
+}
+.bar-fill { height: 100%; transition: width 0.3s; }
+.hero-badge {
+  display: none;
+  background: linear-gradient(135deg, #f1c40f, #e67e22);
+  color: #111; font-weight: 900; font-size: 9.5px;
+  padding: 1px 5px; border-radius: 8px;
+  border: 1px solid #fff8e7;
+  box-shadow: 0 0 8px rgba(241, 196, 15, 0.85);
+  letter-spacing: 0.5px;
+  animation: heroPulse 1.3s ease-in-out infinite alternate;
+  white-space: nowrap;
+}
+.hero-badge.active { display: inline-block; }
+@keyframes heroPulse {
+  from { box-shadow: 0 0 4px rgba(241, 196, 15, 0.5); transform: scale(1); }
+  to   { box-shadow: 0 0 12px rgba(255, 215, 0, 1); transform: scale(1.06); }
+}
+.army-bar {
+  display: flex; align-items: center; gap: 4px; font-size: 10px; color: #ffeaa7;
+}
+.army-track {
+  flex: 1; height: 6px; display: flex; border: 1px solid var(--border-gold); border-radius: 2px; overflow: hidden;
+}
+.army-chu { width: 80%; background: #c0392b; }
+.army-han { width: 20%; background: #2980b9; }
+.scene-badge {
+  background: rgba(230, 194, 122, 0.2);
+  border: 1px solid var(--border-gold);
+  border-radius: 3px; padding: 1px 5px;
+  font-size: 9.5px; color: #ffeaa7; white-space: nowrap;
+}
+#quest-bar {
+  background: rgba(230, 194, 122, 0.14);
+  border: 1px solid var(--border-gold);
+  border-radius: 4px; padding: 2px 6px;
+  font-size: 10.5px; color: #fff2cc; line-height: 1.3;
+}
+#sound-btn {
+  background: #2c3e50; color: #fff; border: 1px solid var(--border-gold);
+  border-radius: 4px; padding: 1px 5px; font-size: 11px; cursor: pointer;
+}
+/* 遊戲主畫面 */
+#screen-wrap {
+  flex: 1; position: relative; background: #000;
+  display: flex; justify-content: center; align-items: center; overflow: hidden;
+  z-index: 1;
+}
+canvas {
+  width: 100%; height: 100%; object-fit: contain;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  display: block;
+}
+#scene-banner {
+  position: absolute; inset: 0; background: rgba(6, 10, 20, 0.94);
+  display: none; flex-direction: column; justify-content: center; align-items: center;
+  z-index: 25; text-align: center; padding: 20px;
+}
+#scene-banner.active { display: flex; }
+.banner-title { font-size: 21px; font-weight: 900; color: var(--border-gold); letter-spacing: 2px; margin-bottom: 8px; }
+.banner-sub { font-size: 13px; color: #d6e4f0; line-height: 1.5; }
+/* 對話視窗 */
+#overlay {
+  position: absolute; inset: 0; display: none; flex-direction: column;
+  justify-content: flex-end; padding: 10px; z-index: 20;
+  background: rgba(0, 0, 0, 0.38);
+}
+#overlay.active { display: flex; }
+.dialog-box {
+  background: linear-gradient(180deg, rgba(16, 36, 72, 0.97), rgba(9, 20, 42, 0.99));
+  border: 3px solid var(--border-gold);
+  box-shadow: inset 0 0 0 2px var(--border-dark), 0 6px 20px rgba(0,0,0,0.85);
+  border-radius: 6px; padding: 10px 12px; color: var(--text);
+  max-height: 92%; overflow-y: auto;
+}
+.speaker {
+  display: inline-block; background: var(--border-gold); color: #111;
+  font-weight: 900; font-size: 12px; padding: 2px 8px; border-radius: 3px;
+  margin-bottom: 6px;
+}
+.plot-box {
+  background: rgba(230, 194, 122, 0.14);
+  border-left: 3px solid var(--border-gold);
+  padding: 6px 8px; margin-bottom: 7px;
+  font-size: 12px; line-height: 1.45; color: #ffeaa7;
+}
+.dialog-text { font-size: 13.5px; line-height: 1.5; margin-bottom: 8px; white-space: pre-line; }
+.options { display: flex; flex-direction: column; gap: 6px; }
+.opt-btn {
+  background: rgba(255,255,255,0.08); color: var(--text);
+  border: 1.5px solid #6b88b8; border-radius: 5px;
+  padding: 8px 10px; text-align: left; font-size: 12.5px; line-height: 1.35;
+  cursor: pointer; transition: background 0.15s;
+}
+.opt-btn:active { background: rgba(230, 194, 122, 0.35); border-color: var(--border-gold); }
+.opt-btn.correct { background: rgba(46, 204, 113, 0.35); border-color: #2ecc71; }
+.opt-btn.wrong { background: rgba(231, 76, 60, 0.35); border-color: #e74c3c; }
+.next-btn {
+  margin-top: 8px; width: 100%; background: var(--border-gold); color: #111;
+  border: none; border-radius: 5px; padding: 10px; font-weight: 900; font-size: 15px; cursor: pointer;
+}
+.next-btn:active { filter: brightness(0.92); }
+.feedback {
+  margin-top: 8px; padding: 8px; border-radius: 4px; font-size: 12px; line-height: 1.45;
+  background: rgba(0,0,0,0.45); border-left: 3px solid var(--border-gold);
+}
+/* 虛擬控制器 */
+#controls {
+  height: 215px; background: linear-gradient(180deg, #24253a, #161726);
+  border-top: 3px solid #3c3e5e;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 22px 22px; position: relative; z-index: 10;
+}
+#dpad { position: relative; width: 136px; height: 136px; }
+.dp-btn {
+  position: absolute; width: 46px; height: 46px;
+  background: #3a3d5c; border: 2px solid #5c608a;
+  border-radius: 8px; color: #ddd; font-size: 18px;
+  display: flex; justify-content: center; align-items: center;
+  box-shadow: 0 4px 0 #151624; cursor: pointer;
+}
+.dp-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #151624; background: #4f537a; }
+#dp-up { top: 0; left: 45px; }
+#dp-down { bottom: 0; left: 45px; }
+#dp-left { top: 45px; left: 0; }
+#dp-right { top: 45px; right: 0; }
+.ab-wrap { display: flex; gap: 16px; align-items: center; margin-top: 10px; }
+.act-btn {
+  width: 62px; height: 62px; border-radius: 50%;
+  font-weight: 900; font-size: 20px; color: #fff;
+  border: 3px solid rgba(255,255,255,0.25);
+  box-shadow: 0 5px 0 rgba(0,0,0,0.6);
+  display: flex; justify-content: center; align-items: center; cursor: pointer;
+}
+.act-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.6); }
+#btn-a { background: radial-gradient(circle at 30% 30%, #ff6b6b, #c0392b); }
+#btn-b { background: radial-gradient(circle at 30% 30%, #5c7cfa, #364fc7); width: 52px; height: 52px; font-size: 16px; }
+#hint-bar {
+  position: absolute; bottom: 5px; left: 0; right: 0;
+  text-align: center; font-size: 11px; color: #9aa5c7;
+}
+/* 開始 / 錯題本 / 結算 Modal */
+#modal-screen {
+  position: absolute; inset: 0; background: rgba(10, 14, 28, 0.98);
+  z-index: 40; display: flex; flex-direction: column; padding: 18px; overflow-y: auto;
+}
+#modal-screen.hidden { display: none; }
+.title-main {
+  font-size: 28px; font-weight: 900; color: var(--border-gold);
+  text-align: center; margin: 18px 0 16px; letter-spacing: 2px;
+  text-shadow: 0 3px 0 #7f1d1d;
+}
+.card {
+  background: rgba(255,255,255,0.06); border: 1px solid #4c628c;
+  border-radius: 8px; padding: 12px 14px; margin: 8px 0;
+  font-size: 13.5px; line-height: 1.6;
+}
+.card-title {
+  font-size: 18px; font-weight: 900; color: var(--border-gold);
+  padding-bottom: 5px; margin-bottom: 8px;
+  border-bottom: 2px solid rgba(230, 194, 122, 0.6);
+  letter-spacing: 1px;
+}
+.wrong-item {
+  background: rgba(231,76,60,0.12); border-left: 3px solid #e74c3c;
+  padding: 8px; margin-top: 6px; font-size: 12px; line-height: 1.45; border-radius: 3px;
+}
+/* 第一幕前的前情提要過場 */
+#prologue-screen {
+  position: absolute; inset: 0; background: #0b0e1a;
+  z-index: 45; display: none; flex-direction: column;
+  padding: 16px; justify-content: space-between; overflow-y: auto;
+}
+#prologue-screen.active { display: flex; }
+.pro-title {
+  text-align: center; font-size: 20px; font-weight: 900;
+  color: var(--border-gold); letter-spacing: 2px;
+  text-shadow: 0 2px 0 #7f1d1d; margin-top: 4px;
+}
+#prologue-canvas {
+  width: 100%; height: auto; aspect-ratio: 16 / 10;
+  border: 2px solid var(--border-gold); border-radius: 6px;
+  background: #000; image-rendering: pixelated; image-rendering: crisp-edges;
+  margin: 8px 0;
+}
+.pro-cards {
+  display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.5;
+}
+.pro-card-chu {
+  background: rgba(192, 57, 43, 0.2); border-left: 4px solid #e74c3c;
+  padding: 8px 10px; border-radius: 4px;
+}
+.pro-card-han {
+  background: rgba(41, 128, 185, 0.2); border-left: 4px solid #3498db;
+  padding: 8px 10px; border-radius: 4px;
+}
+/* 范增三振舞滿版彩蛋（無法手動關閉） */
+#easter-egg-screen {
+  position: absolute; inset: 0; z-index: 60;
+  display: none; flex-direction: column;
+  justify-content: center; align-items: center;
+  background: #111; text-align: center; padding: 14px;
+  pointer-events: all;
+}
+#easter-egg-screen.active { display: flex; }
+.egg-phase {
+  font-size: 20px; font-weight: 900; color: #fff;
+  text-shadow: 0 2px 0 #000, 0 0 12px #f1c40f;
+  margin-bottom: 10px; letter-spacing: 1px;
+}
+#egg-stage {
+  width: 92%; max-width: 290px; aspect-ratio: 1 / 1.1;
+  border: 4px solid #f1c40f; border-radius: 16px;
+  background: radial-gradient(circle at 50% 35%, #2b1055 0%, #1a0b2e 55%, #090412 100%);
+  box-shadow: 0 0 36px rgba(241, 196, 15, 0.85), inset 0 0 24px rgba(0, 0, 0, 0.65);
+  display: flex; justify-content: center; align-items: center;
+  overflow: hidden; position: relative;
+}
+.led-backdrop {
+  position: absolute; inset: 0; z-index: 1; overflow: hidden;
+  background:
+    linear-gradient(125deg, rgba(255, 0, 128, 0.25) 0%, transparent 40%),
+    linear-gradient(235deg, rgba(0, 229, 255, 0.25) 0%, transparent 40%),
+    radial-gradient(circle at 50% 85%, rgba(241, 196, 15, 0.3), transparent 60%);
+}
+.led-strip {
+  position: absolute; top: 0; bottom: 0; width: 10px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #ff007f 0px 14px,
+    #f1c40f 14px 28px,
+    #00e5ff 28px 42px,
+    #a855f7 42px 56px
+  );
+  opacity: 0.78;
+  animation: ledScroll 0.8s linear infinite;
+  box-shadow: 0 0 12px rgba(255, 0, 128, 0.75);
+}
+.led-strip.left { left: 10px; }
+.led-strip.right { right: 10px; animation-direction: reverse; }
+.led-strip.inner-l { left: 36px; width: 5px; opacity: 0.45; }
+.led-strip.inner-r { right: 36px; width: 5px; opacity: 0.45; animation-direction: reverse; }
+@keyframes ledScroll {
+  from { background-position: 0 0; }
+  to { background-position: 0 56px; }
+}
+.stage-spot {
+  position: absolute; top: -20px; width: 130px; height: 260px;
+  pointer-events: none; z-index: 1; transform-origin: top center;
+  opacity: 0.42; mix-blend-mode: screen;
+}
+.stage-spot.s1 {
+  left: 10%;
+  background: linear-gradient(180deg, rgba(255, 0, 150, 0.85), transparent 85%);
+  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0% 100%);
+  animation: spotSweep1 1.6s ease-in-out infinite alternate;
+}
+.stage-spot.s2 {
+  right: 10%;
+  background: linear-gradient(180deg, rgba(0, 229, 255, 0.85), transparent 85%);
+  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0% 100%);
+  animation: spotSweep2 1.6s ease-in-out infinite alternate;
+}
+@keyframes spotSweep1 { from { transform: rotate(-22deg); } to { transform: rotate(18deg); } }
+@keyframes spotSweep2 { from { transform: rotate(22deg); } to { transform: rotate(-18deg); } }
+#fanzeng-svg {
+  display: block; width: 100%; height: 100%; position: relative; z-index: 3;
+  transform-origin: center 88%;
+  animation: fzHipBounce 0.56s ease-in-out infinite;
+}
+@keyframes fzHipBounce {
+  0%   { transform: translateX(-8px) translateY(6px) rotate(-4deg) scaleY(0.95); }
+  25%  { transform: translateX(0px) translateY(-10px) rotate(0deg) scaleY(1.03); }
+  50%  { transform: translateX(8px) translateY(6px) rotate(4deg) scaleY(0.95); }
+  75%  { transform: translateX(0px) translateY(-8px) rotate(0deg) scaleY(1.02); }
+  100% { transform: translateX(-8px) translateY(6px) rotate(-4deg) scaleY(0.95); }
+}
+.wink-left-shut, .wink-right-shut { opacity: 0; }
+.fz-wink-left .wink-left-open { opacity: 0; }
+.fz-wink-left .wink-left-shut { opacity: 1; }
+.fz-wink-right .wink-right-open { opacity: 0; }
+.fz-wink-right .wink-right-shut { opacity: 1; }
+.heart-left, .heart-right { opacity: 0; transition: opacity 0.1s; }
+.fz-wink-left .heart-left { opacity: 1; }
+.fz-wink-right .heart-right { opacity: 1; }
+.fz-arm-jade {
+  transform-origin: 184px 168px;
+  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1);
+  transform: rotate(10deg) translateY(10px);
+}
+.fz-arm-jade.raised {
+  transform: rotate(-18deg) translateY(-20px) scale(1.04);
+}
+.fz-arm-swing {
+  transform-origin: 112px 172px;
+  animation: chestSwing 0.56s ease-in-out infinite alternate;
+}
+@keyframes chestSwing {
+  from { transform: rotate(10deg) translateY(4px); }
+  to   { transform: rotate(-16deg) translateY(-6px); }
+}
+.raise-counter {
+  position: absolute; top: 8px; right: 10px; z-index: 4;
+  background: linear-gradient(135deg, #f1c40f, #ff007f);
+  color: #fff; font-weight: 900; font-size: 13px;
+  padding: 3px 9px; border-radius: 12px;
+  border: 2px solid #fff;
+  box-shadow: 0 0 12px rgba(255, 0, 127, 0.85);
+}
+.egg-caption {
+  margin-top: 8px;
+  display: inline-block;
+  background: linear-gradient(90deg, #ff007f, #f1c40f, #00e5ff);
+  color: #111; font-weight: 900; font-size: 16px;
+  padding: 4px 14px; border-radius: 20px;
+  border: 2px solid #fff;
+  box-shadow: 0 0 16px rgba(241, 196, 15, 0.9);
+  letter-spacing: 1px;
+  animation: heroPulse 0.48s ease-in-out infinite alternate;
+}
+.egg-sub {
+  margin-top: 8px; font-size: 12.5px; font-weight: bold;
+  color: #ffeaa7; text-shadow: 0 2px 4px #000;
+}
+.achieve-badge {
+  margin-top: 8px; padding: 8px 10px; border-radius: 6px;
+  font-size: 13px; font-weight: bold; text-align: center;
+}
+.achieve-unlocked {
+  background: linear-gradient(90deg, rgba(241,196,15,0.28), rgba(230,126,34,0.28));
+  border: 2px solid #f1c40f; color: #ffeaa7;
+}
+.achieve-locked {
+  background: rgba(255,255,255,0.06);
+  border: 1.5px dashed #7f8c8d; color: #95a5a6;
+}
+
+/* ===== 3D 版新增 ===== */
+canvas { touch-action: none; image-rendering: auto; }
+#game { position: absolute; inset: 0; }
+#view-btn {
+  position: absolute; top: 8px; right: 8px; z-index: 5;
+  background: rgba(15, 23, 42, 0.8); color: #fff; font-size: 11px;
+  border: 1px solid var(--border-gold); border-radius: 12px; padding: 4px 10px; cursor: pointer;
+}
+#target-arrow {
+  position: absolute; left: 0; top: 0; z-index: 4; display: none; pointer-events: none;
+  width: 28px; height: 28px; margin: -14px; line-height: 28px; text-align: center;
+  color: #111; background: #f1c40f; border-radius: 50%; font-size: 15px;
+  box-shadow: 0 0 10px rgba(241, 196, 15, 0.9);
+}
+#prologue-stage { position: relative; flex-shrink: 0; }
+#prologue-canvas { display: block; }
+.pro-label {
+  position: absolute; top: 14px; width: 50%; text-align: center; pointer-events: none;
+  text-shadow: 0 1px 3px #000, 0 0 4px #000;
+}
+.pro-label.left { left: 0; color: #ff7675; }
+.pro-label.right { right: 0; color: #74b9ff; }
+.pro-label b { display: block; font-size: 11px; }
+.pro-label span { font-size: 9px; font-weight: bold; color: #ffeaa7; }
+.pro-foot {
+  position: absolute; right: 0; bottom: 14px; width: 50%; text-align: center;
+  font-size: 9px; font-weight: bold; color: #ffeaa7; text-shadow: 0 1px 3px #000;
+}
+#egg-canvas { position: relative; z-index: 3; width: 100%; height: 100%; }
+
+/* HP 175 結局動畫 */
+.ending-dance { text-align: center; margin: 8px 0; font-weight: 900; color: var(--border-gold); }
+.ending-dance img {
+  display: block; width: 165px; margin: 0 auto 6px; border-radius: 14px; background: #fff;
+  border: 3px solid var(--border-gold); transform-origin: 50% 100%;
+  animation: endingDance 0.9s ease-in-out infinite;
+}
+@keyframes endingDance {
+  0%, 100% { transform: rotate(-7deg) scale(1.04, 0.95); }
+  25%      { transform: translateY(-14px) rotate(0) scale(0.96, 1.05); }
+  50%      { transform: rotate(7deg) scale(1.04, 0.95); }
+  75%      { transform: translateY(-14px) rotate(0) scale(0.96, 1.05); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 上方 HUD 狀態列 -->
+  <div id="hud">
+    <div class="hud-row">
+      <div class="stat-group">
+        <div class="bar-wrap">
+          <span>HP</span>
+          <div id="bar-hp-bg" class="bar-bg"><div id="bar-hp" class="bar-fill" style="width:100%;background:var(--hp);"></div></div>
+          <span id="hp-text" style="font-size:9px;color:#a9dfbf;margin-left:1px;">100/100</span>
+        </div>
+        <span id="hero-badge" class="hero-badge">勇者</span>
+        <div class="bar-wrap"><span>🔥</span><div class="bar-bg"><div id="bar-rage" class="bar-fill" style="width:0%;background:var(--fire);"></div></div></div>
+      </div>
+      <div class="stat-group">
+        <span id="prog-text">進度 0/7</span>
+        <button id="sound-btn" type="button">🔊 BGM</button>
+      </div>
+    </div>
+    <div class="army-bar">
+      <span>楚 40萬</span>
+      <div class="army-track"><div class="army-chu"></div><div class="army-han"></div></div>
+      <span>漢 10萬</span>
+      <span id="scene-badge" class="scene-badge">漢軍營・霸上（夜）</span>
+    </div>
+    <div id="quest-bar">步驟 1/7：請靠近【項伯】，按 A 了解楚軍夜襲消息！</div>
+  </div>
+
+  <!-- 中間遊戲主畫面 -->
+  <div id="screen-wrap">
+    <canvas id="game"></canvas>
+    <button id="view-btn" type="button">🎥 跟隨</button>
+    <div id="target-arrow">➤</div>
+    <div id="scene-banner">
+      <div id="banner-title" class="banner-title">楚軍帳篷・鴻門宴</div>
+      <div id="banner-sub" class="banner-sub"></div>
+    </div>
+    <div id="overlay">
+      <div class="dialog-box">
+        <div id="speaker" class="speaker">系統</div>
+        <div id="plot-box" class="plot-box" style="display:none;"></div>
+        <div id="dialog-text" class="dialog-text"></div>
+        <div id="options" class="options"></div>
+        <div id="feedback" class="feedback" style="display:none;"></div>
+        <button id="next-btn" class="next-btn" type="button" style="display:none;">繼續</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下方手機虛擬控制器 -->
+  <div id="controls">
+    <div id="dpad">
+      <button id="dp-up" class="dp-btn" type="button" data-dir="up">▲</button>
+      <button id="dp-down" class="dp-btn" type="button" data-dir="down">▼</button>
+      <button id="dp-left" class="dp-btn" type="button" data-dir="left">◀</button>
+      <button id="dp-right" class="dp-btn" type="button" data-dir="right">▶</button>
+    </div>
+    <div class="ab-wrap">
+      <button id="btn-b" class="act-btn" type="button">B</button>
+      <button id="btn-a" class="act-btn" type="button">A</button>
+    </div>
+    <div id="hint-bar">十字鍵／方向鍵移動，靠近「!」按 A｜B 看錯題</div>
+  </div>
+
+  <!-- 開始畫面 Modal（無副標題、無紅框兵力警報、純手機觸控說明） -->
+  <div id="modal-screen">
+    <div class="title-main">8-bit鴻門求生記</div>
+    <div class="card">
+      <div class="card-title">遊戲說明</div>
+      ・你將扮演 <b>劉邦（沛公）</b>（臉上有明顯鬍子），歷經「漢軍營夜訪 → 楚軍帳篷鴻門宴 → 漢軍營歸營」三大場景。<br>
+      ・依上方任務提示，依序與頭頂亮起 <b>「!」</b> 的 7 位關鍵人物互動並完成考題。<br>
+      ・仔細閱讀前情提要與解析，小心別讓殺氣值爆表！
+    </div>
+    <div class="card">
+      <div class="card-title">操作方式</div>
+      ・<b>左下角虛擬十字鍵</b>：按住 ⬆️ ⬇️ ⬅️ ➡️ 移動劉邦。<br>
+      ・<b>A 按鈕（紅）</b>：靠近「!」人物對話、互動或開啟寶箱（也可直接點擊畫面上的寶箱／人物）。<br>
+      ・<b>B 按鈕（藍）</b>：隨時開啟戰況與錯題本。
+    </div>
+    <button id="start-btn" class="next-btn" type="button" style="margin-top:14px; font-size:16px; padding:12px;">開始闖關</button>
+  </div>
+
+  <!-- 第一幕前的前情提要過場 -->
+  <div id="prologue-screen">
+    <div class="pro-title">前情提要：兩軍對比</div>
+    <div id="prologue-stage">
+      <canvas id="prologue-canvas"></canvas>
+      <div class="pro-label left"><b>項羽：新安坑殺20萬</b><span>恐降兵叛變・一夜坑殺</span></div>
+      <div class="pro-label right"><b>劉邦：先破咸陽</b><span>秋毫不近・約法三章</span></div>
+      <div class="pro-foot">府庫已封・財物無取</div>
+    </div>
+    <div class="pro-cards">
+      <div class="pro-card-chu">
+        <b>🔥 項羽・新安坑卒二十萬</b><br>
+        秦軍降卒心懷怨恨且牽掛關中家小，項羽唯恐入關後叛變失控，於是在新安一夜之間坑殺二十萬降卒，盡顯殘暴多疑。
+      </div>
+      <div class="pro-card-han">
+        <b>📜 劉邦・先破咸陽、約法三章</b><br>
+        先破咸陽、秋毫不敢有所近、財物無所取，並與父老約法三章（殺人者死，傷人及盜抵罪），深得民心。
+      </div>
+    </div>
+    <button id="enter-act1-btn" class="next-btn" type="button" style="margin-top:12px; font-size:16px; padding:12px;">進入漢軍營</button>
+  </div>
+
+  <!-- 范增三振舞滿版彩蛋（無法手動關閉；3D 范增＋LED 舞台燈光背景） -->
+  <div id="easter-egg-screen">
+    <div id="egg-phase" class="egg-phase">一舉・示之！（左眼啾咪）</div>
+    <div id="egg-stage">
+      <div class="led-backdrop">
+        <div class="led-strip left"></div>
+        <div class="led-strip inner-l"></div>
+        <div class="led-strip inner-r"></div>
+        <div class="led-strip right"></div>
+        <div class="stage-spot s1"></div>
+        <div class="stage-spot s2"></div>
+      </div>
+      <div id="raise-counter" class="raise-counter">示之 1/3</div>
+      <canvas id="egg-canvas"></canvas>
+    </div>
+    <div class="egg-caption">范增・以玦示之者三</div>
+    <div class="egg-sub">⚠️ 三振舞魔性放送中（無法手動關閉，跳完自動消失）</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// 場景資訊與 7 關完整題庫。要改題目只需要改這個檔案。
+// ================= 三大獨立場景資訊 =================
+const SCENES = {
+  han_night: {
+    label: '漢軍營・霸上（夜）',
+    sub: '夜色深沉，項伯連夜策馬來到霸上漢軍營私見張良，通報楚軍即將來襲！'
+  },
+  chu_feast: {
+    label: '楚軍帳篷・鴻門宴',
+    sub: '隔日清晨，劉邦親赴鴻門謝罪。大帳內外步步驚心，請務必小心應對！'
+  },
+  han_dawn: {
+    label: '漢軍營・霸上（歸營）',
+    sub: '劉邦抄小路逃回霸上漢軍營，天色微明，是時候處置內奸了！'
+  }
+};
+
+// ================= 7 大關卡完整題庫 =================
+const STAGES = [
+  // 第 1 關：項伯（不提曹無傷）
+  {
+    id: 'xiangbo', name: '項伯', scene: 'han_night', x: 160, y: 118, color: '#2980b9', done: false,
+    questHint: '步驟 1/7：請靠近【項伯】，按 A 了解楚軍夜襲消息！',
+    plotSummary: '📖【前情提要】項羽叔父項伯與張良交好，聽聞楚軍即將來襲霸上，連夜趕來通報張良快逃。',
+    intro: '【夜訪霸上】項伯壓低聲音：「張良兄，明日楚軍就要攻打霸上了，你快跟我走！」張良連忙通報了你（劉邦）。',
+    outroMsg: '項伯（大喜）：「沛公果然懂禮數！我這就連夜回營勸說項王。明日一早，請你親赴鴻門帳篷謝罪！」',
+    anim: 'none',
+    questions: [
+      {
+        q: '【攻略項伯】張良說項伯比他年長，劉邦該怎麼跟項伯套近乎？',
+        opts: [
+          '「既然你欠張良一條命，現在就乖乖聽我指揮！」',
+          '「大哥！您是張良的恩人，我當兄長侍奉您，不如我們結為親家吧！」',
+          '「你長得比我年輕，以後叫我一聲哥吧！」',
+          '「我們假裝不認識，這樣最安全。」'
+        ],
+        ans: 1,
+        okMsg: '項伯（大喜）：「沛公真懂禮數！明天我一定幫你說好話！」',
+        badMsg: '項伯（皺眉）：「哼，看來沛公也沒什麼誠意嘛。」',
+        exp: '對應課文「吾得兄事之…奉卮酒為壽，約為婚姻」，放低身段拉攏敵營叔父。'
+      },
+      {
+        q: '【情節對比】張良說項伯與他熟識，劉邦先問「君安與項伯有故？」試探並拉攏結親；而項伯回營說情，項羽卻立刻信以為真。這展現兩人何種差異？',
+        opts: [
+          '劉邦嫌棄項伯年紀太大，項羽則尊重長輩意見',
+          '劉邦想收項伯為部將，項羽則打算放棄兵權',
+          '劉邦個性衝動愛比高下，項羽則冷靜判斷局勢',
+          '劉邦謹慎多疑講求務實，項羽則輕信欠缺防備'
+        ],
+        ans: 3,
+        okMsg: '張良（低聲讚嘆）：「主公先問『君安與項伯有故』確認交情，項王卻未察叔父私情，高下立判！」',
+        badMsg: '張良（提醒）：「劉邦謹慎多疑評估局勢，項羽卻輕易相信『不義』之說。」',
+        exp: '劉邦先問「君安與項伯有故？」確認關係後再務實化解危機；反觀項羽輕信叔父說詞而罷兵，缺乏防備心。'
+      },
+      {
+        q: '【詞類轉品】「『籍』吏民，封府庫」的「籍」是名詞作動詞。下列何者用法「不同」？',
+        opts: [
+          '沛公「軍」霸上',
+          '范增數「目」項王',
+          '項伯素「善」留侯張良',
+          '從酈山下，「道」芷陽閒行'
+        ],
+        ans: 2,
+        okMsg: '系統：「抓到了！『善』是形容詞作動詞，其他都是名詞作動詞。」',
+        badMsg: '系統：「再看仔細，『素善留侯』的善是友好（形容詞→動詞）。」',
+        exp: '軍、目、道皆為名詞作動詞；「善」為形容詞作動詞。'
+      },
+      {
+        q: '【字義辨析】下列各組「」中的字，何者意義相同？',
+        opts: [
+          '令張良留「謝」／閉門「謝」客',
+          '婦女無所「幸」／今日「幸」逢一妹',
+          '刑人如恐不「勝」／不「勝」桮杓',
+          '范增「數」目項王／「數」見不鮮'
+        ],
+        ans: 3,
+        okMsg: '系統：「答對了！兩個『數』都作『屢次』解！」',
+        badMsg: '系統：「可惜！注意『謝』『幸』『勝』在不同語境的差異喔。」',
+        exp: '(A)道歉／推卻 (B)親近／幸運 (C)盡／承受 (D)皆為「屢次」。'
+      },
+      {
+        q: '【人物性格】項伯夜訪報信並答應保護劉邦，這顯示他具備什麼性格？',
+        opts: [
+          '重情重義但政治敏銳度不足',
+          '陰險狡詐暗中策劃奪取兵權',
+          '貪生怕死提前尋找強大靠山',
+          '老謀深算早已料到漢軍勝出'
+        ],
+        ans: 0,
+        okMsg: '張良（點頭）：「項伯重恩情，這正是我們可以借力使力之處。」',
+        badMsg: '張良（搖頭）：「項伯是為了報答我的救命之恩，才會洩漏軍機。」',
+        exp: '項伯私見張良、具告以事並替劉邦說情，展現重情重義的一面，卻也暴露他缺乏政治敏銳度與大局觀。'
+      }
+    ]
+  },
+  // 第 2 關：項羽
+  {
+    id: 'xiangyu', name: '項羽', scene: 'chu_feast', x: 72, y: 134, color: '#c0392b', done: false,
+    questHint: '步驟 2/7：快去帳內西側找【項羽】親自謝罪！',
+    plotSummary: '📖【前情提要】隔日清晨，你（劉邦）僅帶百餘騎親赴鴻門楚軍帳篷向項羽謝罪，項伯就坐在項羽身旁。',
+    intro: '【大帳謝罪】項羽聽完你的解釋，直接脫口說出：「此沛公左司馬曹無傷言之！不然，籍何以至此？」',
+    outroMsg: '項羽（臉色轉緩）：「原來是誤會，今天就留沛公飲酒！」（快注意北側的「范增」！）',
+    anim: 'none',
+    questions: [
+      {
+        q: '【兵力懸殊】鴻門與霸上對峙時，楚漢雙方兵力差距為何？這迫使劉邦採取什麼策略？',
+        opts: [
+          '項羽 20 萬 vs 劉邦 20 萬，勢均力敵',
+          '項羽 10 萬 vs 劉邦 40 萬，劉邦故意退讓',
+          '項羽 40 萬 vs 劉邦 10 萬，低姿態示弱求和',
+          '項羽 100 萬 vs 劉邦 1 萬，劉邦直接投降'
+        ],
+        ans: 2,
+        okMsg: '張良（讚許）：「楚強漢弱整整差四倍，主公放低姿態實乃大智。」',
+        badMsg: '張良（提醒）：「課文記載項羽 40 萬、我們只有 10 萬，硬打必敗！」',
+        exp: '「當是時，項羽兵四十萬，在新豐鴻門；沛公兵十萬，在霸上。」實力懸殊四倍，迫使劉邦親赴鴻門謝罪。'
+      },
+      {
+        q: '【謝罪應對】面對手握重兵的項羽，劉邦該怎麼講才能成功化解霸王的怒氣？',
+        opts: [
+          '「我先打進咸陽的，照講好的關中本來就是我的啊！」',
+          '「咱們一起打秦國的兄弟，都是小人亂講話挑撥的啦！」',
+          '「既然有人亂告狀，你現在就把他叫出來當面對質啊！」',
+          '「你聽風就是雨，這樣疑神疑鬼哪像個大將軍的樣子？」'
+        ],
+        ans: 1,
+        okMsg: '項羽（態度軟化）：「原來如此！孤也不該隨便懷疑老戰友。」',
+        badMsg: '項羽（拍案大怒）：「你這口氣根本不是來謝罪的！」',
+        exp: '劉邦以「戮力而攻秦…有小人之言，令將軍與臣有郤」喚起袍澤情誼，把問題推給「小人」。'
+      },
+      {
+        q: '【曹無傷告密・人物性格】項羽親口供出「此沛公左司馬曹無傷言之」，這顯示出項羽什麼性格？',
+        opts: [
+          '老謀深算，故意想離間劉邦與他的部屬',
+          '膽怯多疑，擔心劉邦報復而急著推責任',
+          '冷酷無情，早就打算藉機處決告密之人',
+          '坦率直爽，缺乏政治城府與保密意識'
+        ],
+        ans: 3,
+        okMsg: '劉邦（暗記於心）：「回營後第一件事，就是要處置這個曹無傷！」',
+        badMsg: '張良（提醒）：「項羽沒玩心機，他是太直率藏不住話。」',
+        exp: '項羽輕易供出告密者曹無傷，展現坦率直爽，卻嚴重缺乏政治城府與保密意識。'
+      },
+      {
+        q: '【座次尊卑】宴會開始後，依《鴻門宴》記載，大帳內座次由尊到卑排列為何？',
+        opts: [
+          '項羽項伯 → 范增 → 劉邦 → 張良',
+          '范增 → 項羽項伯 → 劉邦 → 張良',
+          '項羽項伯 → 劉邦 → 范增 → 張良',
+          '項羽 → 范增 → 項伯 → 張良'
+        ],
+        ans: 0,
+        okMsg: '張良（點頭）：「東嚮坐最尊，西嚮侍最卑，主公記得很準！」',
+        badMsg: '范增（冷笑）：「連座次尊卑都沒搞懂，真是貽笑大方。」',
+        exp: '項羽項伯東嚮坐（最尊）→ 范增南嚮坐（次位）→ 劉邦北嚮坐（再次位）→ 張良西嚮侍（最卑）。'
+      },
+      {
+        q: '【座次暗藏玄機】讓范增南向、劉邦北向的意義為何？',
+        opts: [
+          '單純依照年齡長幼排序，讓年長的范增能避開帳門冷風',
+          '配合大帳內部的採光方向，方便劉邦看清項羽臉上表情',
+          '南面稱王北面稱臣，羞辱劉邦並要漢軍臣服於楚',
+          '為了讓張良更容易在後方遞送食物，屬常見方便安排'
+        ],
+        ans: 2,
+        okMsg: '張良（低聲提醒）：「主公看破了！項王安排范增南向、劉邦北向，正是要我們俯首稱臣！」',
+        badMsg: '范增（冷笑）：「連『南面稱王、北面稱臣』的禮制都不懂，難怪只能坐臣位！」',
+        exp: '古代帝王坐北朝南接受群臣朝拜（南面稱王、北面稱臣）。讓范增南向、劉邦北向，帶有羞辱劉邦、要漢軍臣服於楚的用意。'
+      },
+      {
+        q: '【形音與詞義】「旦日『饗』士卒」與「『鯫』生說我曰」的讀音與意義，何者正確？',
+        opts: [
+          'ㄧㄤˇ（宴會）／ㄑㄩ（小魚的統稱）',
+          'ㄒㄧㄤˇ（以酒食款待）／ㄗㄡ（淺薄無知者）',
+          'ㄒㄧㄤˇ（享樂）／ㄗㄡ（聰明博學儒生）',
+          'ㄒㄧㄤ（香氣）／ㄗㄨˇ（切肉用的砧板）'
+        ],
+        ans: 1,
+        okMsg: '系統：「完全正確！國文造詣深厚！」',
+        badMsg: '系統：「記住喔：『饗』讀 ㄒㄧㄤˇ，『鯫』讀 ㄗㄡ。」',
+        exp: '「饗」讀ㄒㄧㄤˇ，以酒食款待；「鯫生」讀ㄗㄡ，淺薄無知的人。'
+      }
+    ]
+  },
+  // 第 3 關：范增
+  {
+    id: 'fanzeng', name: '范增', scene: 'chu_feast', x: 148, y: 52, color: '#8e44ad', done: false,
+    questHint: '步驟 3/7：北側的【范增】神情嚴肅，快去看看他在打什麼暗號！',
+    plotSummary: '📖【前情提要】宴席上，項羽的謀士范增早就看穿你的野心，不斷向項羽使眼色並連續舉起玉玦催促動手。',
+    intro: '范增眉頭深鎖，多次對項羽使眼色，並連續三次舉起玉玦，但項羽默然不應！',
+    outroMsg: '范增（拂袖起身）：「豎子不足與謀！我這就召『項莊』進帳舞劍！」（快去找帳內的「項莊」！）',
+    anim: 'jade',
+    questions: [
+      {
+        q: '【舉玦暗號】范增連舉玉玦三次，他想傳達什麼訊息給項羽？',
+        opts: [
+          '誇耀自己配戴的玉佩價值連城雕工精細',
+          '暗示「玦」諧音「決」，催促快決心殺劉邦',
+          '示意帳外的衛士可以開始上酒菜與奏樂',
+          '提醒劉邦應該主動獻上關中玉璽表臣服'
+        ],
+        ans: 1,
+        okMsg: '范增（嘆氣）：「可惜啊，你看得懂暗號，項王卻遲遲不動手！」',
+        badMsg: '范增（怒目）：「連這麼明顯的暗號都不懂，真是枉費心思！」',
+        exp: '「玦」有缺口，諧音「決」，示意項羽立下決斷殺掉劉邦。'
+      },
+      {
+        q: '【劉邦變化】范增認為劉邦「其志不在小」，下列哪句課文與此觀察相呼應？',
+        opts: [
+          '沛公旦日從百餘騎，親自來鴻門謝罪',
+          '沛公則置車騎，脫身獨騎抄小路回營',
+          '吾入關秋毫不敢有所近，籍吏民封府庫',
+          '臣與將軍戮力而攻秦，各有所戰之功'
+        ],
+        ans: 2,
+        okMsg: '系統：「正解！克制私欲讓范增警覺劉邦志在天下。」',
+        badMsg: '系統：「哪一句呼應『財物無所取，婦女無所幸』呢？」',
+        exp: '「秋毫不敢有所近」呼應范增觀察到劉邦入關後不貪財好色的異常舉動。'
+      },
+      {
+        q: '【形音辨析】下列各組「」中的字，何者讀音前後相同？',
+        opts: [
+          '切而「啗」之 ／ 「諂」媚',
+          '不勝「桮」杓 ／ 陟罰臧「否」',
+          '人為刀「俎」 ／ 中道崩「殂」',
+          '樊「噲」拜謝 ／ 「劊」子手'
+        ],
+        ans: 3,
+        okMsg: '系統：「精準！噲、劊皆讀 ㄎㄨㄞˋ。」',
+        badMsg: '系統：「啗(ㄉㄢˋ)/諂(ㄔㄢˇ)、桮(ㄅㄟ)/否(ㄆㄧˇ)、俎(ㄗㄨˇ)/殂(ㄘㄨˊ)。」',
+        exp: '(D)樊「噲」／「劊」子手，讀音皆為 ㄎㄨㄞˋ。'
+      }
+    ]
+  },
+  // 第 4 關：項莊
+  {
+    id: 'xiangzhuang', name: '項莊', scene: 'chu_feast', x: 172, y: 120, color: '#e67e22', done: false,
+    questHint: '步驟 4/7：危機爆發！快去應對拔劍起舞的【項莊】！',
+    plotSummary: '📖【前情提要】范增出帳密令項莊以舞劍助興為由進帳刺殺你，項伯見狀也拔劍起舞，常以身翼蔽於你。',
+    intro: '項莊拔劍高喊：「軍中無以為樂，請以劍舞！」劍光一次次直朝你（劉邦）逼來！',
+    outroMsg: '張良（急呼）：「項伯快撐不住了！我已喚來『樊噲』，他就在帳門外我正後方，快去支援！」',
+    anim: 'sword',
+    questions: [
+      {
+        q: '【楚營矛盾】項莊舞劍刺殺，項伯卻「常以身翼蔽沛公」，顯示楚營內部有何問題？',
+        opts: [
+          '項羽與范增早已私下密謀要放走劉邦',
+          '項莊劍術極差，故意在宴會上滑倒放水',
+          '項伯奉項羽之命暗中阻止范增刺殺行動',
+          '楚營內部上下心思各異，嚴重缺乏共識'
+        ],
+        ans: 3,
+        okMsg: '系統：「太犀利了！楚營意見分歧，給了漢營脫身機會。」',
+        badMsg: '系統：「項伯是出於私交暗助劉邦，並非項羽指派。」',
+        exp: '項羽不應、范增擅召項莊、項伯以身掩護，顯見楚營內部心思各異、缺乏共識。'
+      },
+      {
+        q: '【項伯勸說】項伯曾說「今人有大功而擊之，不義也」，他勸阻項羽的技巧為何？',
+        opts: [
+          '先分析事實功勞，再以「義」勸說項羽罷兵',
+          '直接威脅若不退兵，就要立刻投靠漢軍陣營',
+          '搬出亡秦慘痛教訓，以此恐嚇項羽不要濫殺',
+          '勸說項羽不要被虛假的「仁義」名聲所羈絆'
+        ],
+        ans: 0,
+        okMsg: '項伯（暗讚）：「對付重視名聲的項王，用『義』勸說最有效！」',
+        badMsg: '項伯（搖頭）：「我是先肯定劉邦破關之功，再訴諸『不義』。」',
+        exp: '項伯先分析劉邦先破關中之功，再以「不義」勸說項羽善遇之。'
+      },
+      {
+        q: '【用字完全正確】下列文句中，何者用字「完全正確」沒有錯別字？',
+        opts: [
+          '他臨危不亂且運酬維幄，順利化解危機',
+          '軍民戮力同心抵禦外侮，終能化險為夷',
+          '這位老練的警察明察秋豪，迅速抓到嫌犯',
+          '面對眾人的質問，他始終保持陌然不語'
+        ],
+        ans: 1,
+        okMsg: '系統：「字形達人！『戮力同心』完全正確。」',
+        badMsg: '系統：「抓錯字囉：運籌帷幄、明察秋毫、默然不語。」',
+        exp: '(A)籌／帷；(B)完全正確；(C)毫；(D)默。'
+      }
+    ]
+  },
+  // 第 5 關：樊噲
+  {
+    id: 'fankuai', name: '樊噲', scene: 'chu_feast', x: 284, y: 128, color: '#27ae60', done: false,
+    questHint: '步驟 5/7：帳門外傳來巨響！快去找東側帳門外的【樊噲】！',
+    plotSummary: '📖【前情提要】張良出帳召來樊噲，樊噲帶劍擁盾撞飛守門衛士，披帷西嚮立，頭髮上指、目眥盡裂！',
+    intro: '轟一聲！樊噲撞飛交戟衛士闖帳護主，項羽讚為「壯士」並賜卮酒與生彘肩！',
+    outroMsg: '樊噲（低聲）：「主公，項王殺機未消，快找帳門內側的『張良』商量如廁脫身吧！」',
+    anim: 'fankuai',
+    questions: [
+      {
+        q: '【通假字】「交戟之衛士欲止不『內』」中，「內」的通假字、讀音與字義為何？',
+        opts: [
+          '通「入」，讀 ㄖㄨˋ，指自行強行闖入',
+          '通「吶」，讀 ㄋㄚˋ，指衛士大聲吶喊',
+          '通「納」，讀 ㄋㄚˋ，指接納、放行進去',
+          '無通假，讀 ㄋㄟˋ，指大帳裡面的空間'
+        ],
+        ans: 2,
+        okMsg: '系統：「完全正確！古漢語『內』通『納』，音 ㄋㄚˋ！」',
+        badMsg: '系統：「必考通假字！『不內』就是『不納』，不讓他進去。」',
+        exp: '「交戟之衛士欲止不內」中，「內」通「納」，讀 ㄋㄚˋ，接納、放行之意。'
+      },
+      {
+        q: '【白話翻譯】項羽賞酒，樊噲回應：「臣死且不避，卮酒安足辭！」白話意思是？',
+        opts: [
+          '我連死都不怕了，這杯酒有什麼好推辭的？',
+          '我非常害怕死亡，所以這杯酒就不敢喝了。',
+          '大王您喝酒小心，千萬不要不小心嗆到了。',
+          '這酒杯實在太小，我要直接一次喝滿十杯。'
+        ],
+        ans: 0,
+        okMsg: '樊噲（大笑）：「痛快！這就是俺的氣魄！」',
+        badMsg: '樊噲（抓頭）：「『且』是尚且，『安足』是哪裡值得喔！」',
+        exp: '「且」＝尚且；「安足」＝哪裡值得。展現樊噲無畏的壯士形象。'
+      },
+      {
+        q: '【形音測驗】「目『眥』盡裂」與「交『戟』之衛士」的正確讀音為何？',
+        opts: ['ㄘˊ ／ ㄐㄧˊ', 'ㄗ ／ ㄍㄜ', 'ㄗˋ ／ ㄐㄧˊ', 'ㄗˋ ／ ㄐㄧˇ'],
+        ans: 3,
+        okMsg: '系統：「正確！目眥（眼眶）ㄗˋ、交戟（兵器）ㄐㄧˇ。」',
+        badMsg: '系統：「再記一次：『眥』讀 ㄗˋ，『戟』讀 ㄐㄧˇ。」',
+        exp: '「眥」讀 ㄗˋ（眼眶）；「戟」讀 ㄐㄧˇ（古代兵器名）。'
+      },
+      {
+        q: '【團隊合作與性格】樊噲請入與之同命，劉邦令張良留帳謝罪，這展現出何種特質？',
+        opts: [
+          '漢營各自為政，完全沒有任何撤退計畫',
+          '樊噲膽怯退縮，只敢躲在帳篷外面觀望',
+          '樊噲忠勇粗豪，漢營上下合作無間有默契',
+          '張良貪生怕死，打算藉獻禮改投靠楚營'
+        ],
+        ans: 2,
+        okMsg: '系統：「沒錯！樊噲忠勇剛烈，團隊各司其職默契滿分！」',
+        badMsg: '系統：「答案是展現樊噲忠勇粗豪與團隊默契的 (C)。」',
+        exp: '樊噲闖帳護主展現忠勇粗豪；張良留帳算準時間獻禮，展現漢營團隊的絕佳默契。'
+      }
+    ]
+  },
+  // 第 6 關：張良
+  {
+    id: 'zhangliang', name: '張良', scene: 'chu_feast', x: 232, y: 128, color: '#f1c40f', done: false,
+    questHint: '步驟 6/7：時機到了！快找帳門內側的【張良】商量脫身！',
+    plotSummary: '📖【前情提要】你（劉邦）藉口如廁離帳，決定不告辭、抄小路騎馬逃回霸上，留下張良估算時間後入帳獻禮善後。',
+    intro: '張良急促交代：「主公快從酈山下、道芷陽閒行回營！待我算準您抵達後，便入帳獻禮道歉！」',
+    outroMsg: '張良：「主公一路順風！我們這就撤回霸上漢軍營，處置內奸！」',
+    anim: 'break',
+    questions: [
+      {
+        q: '【樊噲勸諫白話】「大行不顧細謹，大禮不辭小讓。如今人方為刀俎，我為魚肉，何辭為？」意指？',
+        opts: [
+          '他們正在準備切魚，等吃飽飯再一起告辭',
+          '做大事不拘小節，處境危急應果斷離開',
+          '做人一定要守禮貌，先跟項羽道別再離去',
+          '既然對方已經動刀，不如留下來決一死戰'
+        ],
+        ans: 1,
+        okMsg: '劉邦（點頭疾走）：「說得對！走為上策！」',
+        badMsg: '樊噲（急跳腳）：「再不走我們就要變生魚片啦！」',
+        exp: '比喻處境危急、任人宰割，應著眼大處果斷離去。'
+      },
+      {
+        q: '【被動句式】下列選項中的「為」字，何者屬於表「被動」（音 ㄨㄟˊ，被）的用法？',
+        opts: [
+          '吾令人望其氣，皆「為」龍虎',
+          '誰「為」大王為此計者',
+          '吾屬今「為」之虜矣',
+          '如今人方為刀俎，我「為」魚肉'
+        ],
+        ans: 2,
+        okMsg: '系統：「太強了！『為之虜矣』就是『被他俘虜』。」',
+        badMsg: '系統：「(A)(D)是『是』，(B)是『替』，(C)才是『被』。」',
+        exp: '范增預言「吾屬今為之虜矣」，為＝被，表被動句式。'
+      },
+      {
+        q: '【史記常識】關於司馬遷與《史記》，下列敘述何者「正確」？',
+        opts: [
+          '「史記」本是史書通稱，魏晉後專指司馬遷《史記》',
+          '由漢武帝親自下令編撰的官修斷代史書',
+          '「太史公曰」純粹客觀記錄，不含主觀評析',
+          '後世如《資治通鑑》等史書皆採用紀傳體'
+        ],
+        ans: 0,
+        okMsg: '系統：「史學常識滿分！《史記》是紀傳體通史之祖。」',
+        badMsg: '系統：「《史記》是司馬遷私人編撰的紀傳體通史。」',
+        exp: '「史記」原為史書通稱，魏晉以後專指司馬遷的《史記》。'
+      }
+    ]
+  },
+  // 第 7 關：曹無傷
+  {
+    id: 'caowushang', name: '曹無傷', scene: 'han_dawn', x: 160, y: 122, color: '#7f8c8d', done: false,
+    questHint: '步驟 7/7：最後一步！在漢軍營靠近內奸【曹無傷】，執行最終審判！',
+    plotSummary: '📖【前情提要】你（劉邦）順利逃回霸上漢軍營！在鴻門宴上，項羽已親口說出告密者正是左司馬曹無傷。',
+    intro: '【歸營整肅】衛士將曹無傷五花大綁押到你面前，他跪地發抖：「主公……您怎麼平安回來了？」',
+    outroMsg: '你下令立誅曹無傷，漢軍上下軍紀大振，正式開啟未來「楚漢相爭」的序幕！',
+    anim: 'boom',
+    questions: [
+      {
+        q: '【處置內奸】逃回霸上漢軍營後，面對密告項羽的內奸曹無傷，劉邦的決定為何？',
+        opts: [
+          '念在舊情將他降職，繼續留在身邊任參謀',
+          '寫信感謝曹無傷，並派人送他去投靠范增',
+          '果斷下令「立誅曹無傷」，絕後患肅軍紀',
+          '把曹無傷交給樊噲當僕人，假裝此事沒發生'
+        ],
+        ans: 2,
+        okMsg: '漢軍將士（齊聲歡呼）：「主公賞罰分明、當機立斷！」',
+        badMsg: '張良（勸諫）：「課文記載『沛公至軍，立誅殺曹無傷』！」',
+        exp: '課文結局：「沛公至軍，立誅殺曹無傷。」展現劉邦果斷肅軍紀的政治手腕。'
+      },
+      {
+        q: '【總結劉邦性格】縱觀《鴻門宴》全篇，劉邦展現出何種核心性格？',
+        opts: [
+          '剛愎自用，不願聽從謀士與武將的建議',
+          '坦率直爽，輕易將重要機密告訴競爭對手',
+          '優柔寡斷，面臨危急存亡之際遲遲不決斷',
+          '能屈能伸，善於用人且處事果斷狠辣'
+        ],
+        ans: 3,
+        okMsg: '系統：「恭喜通關！六大人物與全課考點全部制霸！」',
+        badMsg: '系統：「劉邦能低頭謝罪、重用張良樊噲、立誅曹無傷，是能屈能伸且果斷。」',
+        exp: '劉邦雖兵力劣勢，卻能放低姿態、重用人才、果斷誅殺內奸，最終在楚漢相爭勝出。'
+      }
+    ]
+  }
+];
+</script>
+<script>
+// 音效與背景音樂（Web Audio 即時合成，不需要音檔）
+// isEggPlaying、shouldPlayBgm 由 game.js 提供
+// ================= 8-bit Web Audio API 音效 =================
+let audioCtx = null, soundOn = true;
+function ensureAudio() {
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+}
+function beep(freq, dur = 0.08, type = 'square', vol = 0.06, slide = 0) {
+  if (!soundOn) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, slide), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+const sfx = {
+  step:  () => beep(140, 0.04, 'triangle', 0.04),
+  talk:  () => beep(520, 0.06, 'square', 0.05, 660),
+  ok:    () => { beep(523, 0.08, 'square', 0.06); setTimeout(() => beep(659, 0.1, 'square', 0.06), 70); },
+  bad:   () => { beep(220, 0.12, 'sawtooth', 0.07, 120); },
+  sword: () => beep(880, 0.12, 'sawtooth', 0.06, 260),
+  boom:  () => beep(110, 0.25, 'sawtooth', 0.12, 40)
+};
+
+// ================= 中國風緊張刺激 BGM（五聲音階羽調式：D, F, G, A, C） =================
+const bgm = (() => {
+  let timer = null, step = 0, isPlaying = false, pausedByEgg = false;
+  // D 小調五聲音階頻率表（古箏／琵琶撥弦）
+  const scale = {
+    D3: 146.83, A2: 110.00, C3: 130.81,
+    D4: 293.66, F4: 349.23, G4: 392.00, A4: 440.00, C5: 523.25, D5: 587.33, F5: 698.46, A5: 880.00
+  };
+  // 急促緊湊的古風撥弦旋律（32 步循環）
+  const melody = [
+    scale.D4, 0, scale.F4, scale.G4, scale.A4, scale.G4, scale.F4, scale.D4,
+    scale.C5, 0, scale.A4, scale.G4, scale.A4, scale.C5, scale.D5, 0,
+    scale.D5, scale.C5, scale.A4, scale.G4, scale.F4, scale.G4, scale.A4, 0,
+    scale.A4, scale.A4, scale.G4, scale.F4, scale.D4, scale.F4, scale.D4, 0
+  ];
+  // 戰鼓（堂鼓）節奏型態：1=重鼓, 2=輕鼓, 0=休止
+  const drumPat = [
+    1, 0, 2, 0, 1, 2, 0, 2,
+    1, 0, 1, 0, 2, 2, 1, 0,
+    1, 0, 2, 0, 1, 2, 2, 0,
+    1, 1, 0, 2, 1, 0, 2, 2
+  ];
+  // 低音持續緊張感 Drone
+  const bassLine = [
+    scale.D3, 0, 0, 0, scale.D3, 0, 0, 0,
+    scale.C3, 0, 0, 0, scale.A2, 0, 0, 0,
+    scale.D3, 0, 0, 0, scale.C3, 0, 0, 0,
+    scale.A2, 0, 0, 0, scale.D3, 0, 0, 0
+  ];
+
+  function playPluck(freq, vol = 0.045, dur = 0.16) {
+    if (!soundOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const f = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(freq, now);
+      // 模擬古箏／琵琶撥弦亮轉暗的濾波包絡
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(2600, now);
+      f.frequency.exponentialRampToValueAtTime(420, now + dur);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(f); f.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + dur);
+    } catch (e) {}
+  }
+
+  function playWarDrum(type) {
+    if (!soundOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      const isHeavy = type === 1;
+      o.frequency.setValueAtTime(isHeavy ? 115 : 155, now);
+      o.frequency.exponentialRampToValueAtTime(isHeavy ? 38 : 65, now + (isHeavy ? 0.16 : 0.09));
+      g.gain.setValueAtTime(isHeavy ? 0.16 : 0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (isHeavy ? 0.18 : 0.1));
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + (isHeavy ? 0.19 : 0.11));
+    } catch (e) {}
+  }
+
+  function playBass(freq) {
+    if (!soundOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const f = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, now);
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(280, now);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      o.connect(f); f.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + 0.44);
+    } catch (e) {}
+  }
+
+  function tickStep() {
+    if (!isPlaying || !soundOn || isEggPlaying()) return;
+    const idx = step % melody.length;
+    if (melody[idx] > 0) playPluck(melody[idx], 0.042, 0.17);
+    // 每隔 8 步加一顆高八度琵琶輪指點綴
+    if (idx % 8 === 4 && melody[idx] > 0) {
+      setTimeout(() => { if (isPlaying && soundOn && !isEggPlaying()) playPluck(melody[idx] * 2, 0.02, 0.12); }, 65);
+    }
+    if (drumPat[idx] > 0) playWarDrum(drumPat[idx]);
+    if (bassLine[idx] > 0) playBass(bassLine[idx]);
+    step++;
+  }
+
+  return {
+    start() {
+      ensureAudio();
+      if (isPlaying) return;
+      isPlaying = true;
+      pausedByEgg = false;
+      if (timer) clearInterval(timer);
+      timer = setInterval(tickStep, 155); // 約 193 BPM 八分音符急促節奏
+    },
+    pauseForEgg() {
+      if (isPlaying) {
+        pausedByEgg = true;
+        isPlaying = false;
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+    },
+    resumeAfterEgg() {
+      if (pausedByEgg) {
+        pausedByEgg = false;
+        this.start();
+      }
+    },
+    syncMute() {
+      if (!soundOn && timer) {
+        clearInterval(timer);
+        timer = null;
+        isPlaying = false;
+      } else if (soundOn && shouldPlayBgm() && !isPlaying) {
+        this.start();
+      }
+    }
+  };
+})();
+</script>
+<script>
+// 所有 3D 畫面：遊戲場景、前情提要、范增彩蛋。
+// 座標：遊戲邏輯沿用原本 320x250 的平面座標，wx()/wz() 換算成 3D 世界座標。
+const World3D = (() => {
+  const T = window.THREE;
+  const wx = x => (x - 160) / 10;
+  const wz = y => (y - 125) / 10;
+
+  function supported() {
+    try {
+      const c = document.createElement('canvas');
+      return !!(c.getContext('webgl') || c.getContext('experimental-webgl'));
+    } catch (e) { return false; }
+  }
+
+  // ---------- 共用積木 ----------
+  const geoCache = {}, matCache = {};
+  const boxGeo = (w, h, d) => geoCache[`${w},${h},${d}`] || (geoCache[`${w},${h},${d}`] = new T.BoxGeometry(w, h, d));
+  const mat = c => matCache[c] || (matCache[c] = new T.MeshLambertMaterial({ color: c }));
+  const glowMat = c => matCache['g' + c] || (matCache['g' + c] = new T.MeshBasicMaterial({ color: c }));
+
+  function mesh(parent, geo, material, x = 0, y = 0, z = 0) {
+    const m = new T.Mesh(geo, material);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  }
+  const box = (p, w, h, d, c, x, y, z) => mesh(p, boxGeo(w, h, d), mat(c), x, y, z);
+  const glow = (p, w, h, d, c, x, y, z) => mesh(p, boxGeo(w, h, d), glowMat(c), x, y, z);
+  const cyl = (p, rt, rb, h, seg, c, x, y, z) => mesh(p, new T.CylinderGeometry(rt, rb, h, seg), mat(c), x, y, z);
+  function group(parent, x = 0, y = 0, z = 0) {
+    const g = new T.Group();
+    g.position.set(x, y, z);
+    if (parent) parent.add(g);
+    return g;
+  }
+
+  // 文字貼圖：永遠面向鏡頭
+  function label(parent, text, { color = '#fff', size = 1, x = 0, y = 0, z = 0 } = {}) {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    const font = '900 44px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    g.font = font;
+    c.width = Math.ceil(g.measureText(text).width) + 24; c.height = 64;
+    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8; g.strokeStyle = '#000'; g.strokeText(text, c.width / 2, 34);
+    g.fillStyle = color; g.fillText(text, c.width / 2, 34);
+    const tex = new T.CanvasTexture(c);
+    tex.minFilter = T.LinearFilter;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    s.scale.set(c.width / 64 * size, size, 1);
+    s.position.set(x, y, z);
+    s.renderOrder = 10;
+    parent.add(s);
+    return s;
+  }
+
+  // 方塊小人（面向 +z）
+  function person(color, { beard = false, hat = '#111111', hair = null, skin = '#f5cba7' } = {}) {
+    const root = group(null), body = group(root);
+    const leg = side => {
+      const p = group(body, side * 0.28, 0.75, 0);
+      box(p, 0.36, 0.75, 0.4, '#2b2018', 0, -0.37, 0);
+      return p;
+    };
+    const arm = side => {
+      const p = group(body, side * 0.74, 1.85, 0);
+      box(p, 0.3, 0.85, 0.36, color, 0, -0.35, 0);
+      box(p, 0.26, 0.24, 0.3, skin, 0, -0.9, 0);
+      return p;
+    };
+    const legs = [leg(-1), leg(1)];
+    cyl(body, 0.55, 0.78, 1.35, 4, color, 0, 1.3, 0).rotation.y = Math.PI / 4;
+    box(body, 0.98, 0.18, 0.86, '#e6c27a', 0, 1.1, 0);
+    const arms = [arm(-1), arm(1)];
+    const head = group(body, 0, 2.45, 0);
+    box(head, 0.9, 0.86, 0.82, skin, 0, 0, 0);
+    const eyes = [-1, 1].map(s => box(head, 0.12, 0.14, 0.04, '#1b1410', s * 0.2, 0.08, 0.42));
+    if (hair) {
+      box(head, 0.96, 0.5, 0.3, hair, 0, 0.1, -0.34);
+      [-1, 1].forEach(s => box(head, 0.26, 0.1, 0.06, hair, s * 0.2, 0.24, 0.43)); // 白眉
+    }
+    box(head, 0.96, 0.24, 0.9, hair || hat, 0, 0.5, 0);
+    box(head, 0.46, 0.34, 0.46, hat, 0, 0.74, 0);
+    if (beard) {
+      const bc = hair || '#1b1410';
+      box(head, 0.2, 0.06, 0.05, '#a93226', 0, -0.27, 0.42); // 嘴
+      box(head, 0.56, 0.1, 0.08, bc, 0, -0.17, 0.43);
+      box(head, 0.36, hair ? 0.62 : 0.34, 0.14, bc, 0, hair ? -0.66 : -0.46, 0.4);
+    }
+    return { root, body, legs, arms, head, eyes };
+  }
+
+  function chest(parent, scale = 1) {
+    const g = group(parent);
+    g.scale.setScalar(scale);
+    box(g, 1.7, 0.8, 1.1, '#a0521d', 0, 0.4, 0);
+    box(g, 1.76, 0.4, 1.16, '#c56a22', 0, 0.98, 0);
+    [-0.6, 0.6].forEach(x => box(g, 0.16, 1.24, 1.2, '#f1c40f', x, 0.6, 0));
+    box(g, 0.32, 0.36, 0.1, '#ffeaa7', 0, 0.72, 0.6);
+    return g;
+  }
+
+  function tent(parent, x, z, r, color, name) {
+    const g = group(parent, x, 0, z);
+    cyl(g, r * 0.92, r, 1.8, 8, color, 0, 0.9, 0);
+    mesh(g, new T.ConeGeometry(r * 1.15, 2.6, 8), mat('#34495e'), 0, 3.1, 0);
+    box(g, r * 0.6, 1.4, 0.2, '#141c26', 0, 0.7, r * 0.94);
+    box(g, 0.1, 1.2, 0.1, '#c9a86a', 0, 4.9, 0);
+    box(g, 0.9, 0.55, 0.06, '#c0392b', 0.5, 5.15, 0);
+    if (name) label(g, name, { color: '#e6c27a', size: 0.95, y: 2.3, z: r + 0.3 });
+    return g;
+  }
+
+  function fire(parent, x, z, size = 1) {
+    const g = group(parent, x, 0, z);
+    g.scale.setScalar(size);
+    [0, 1, 2].forEach(i => { box(g, 1.5, 0.22, 0.28, '#5d3a1a', 0, 0.12, 0).rotation.y = i * Math.PI / 3; });
+    const flames = [['#ff6b6b', 0.55, 1.2], ['#ff9f43', 0.4, 0.95], ['#feca57', 0.24, 0.7]].map(([c, r, h], i) =>
+      mesh(g, new T.ConeGeometry(r, h, 5), glowMat(c), (i - 1) * 0.14, 0.2 + h / 2, i * 0.1));
+    const light = new T.PointLight(0xff9f43, 1.2, 14);
+    light.position.y = 1.6;
+    g.add(light);
+    return t => {
+      flames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * (11 + i * 3) + i + x) * 0.22; f.rotation.y = t * (1 + i); });
+      light.intensity = 1.1 + Math.sin(t * 13 + x) * 0.2;
+    };
+  }
+
+  function makeRenderer(canvas, alpha) {
+    const r = new T.WebGLRenderer({ canvas, antialias: true, alpha });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    return r;
+  }
+  function fit(renderer, camera, w, h) {
+    const c = renderer.domElement;
+    if (!w || !h || (c._w === w && c._h === h)) return;
+    c._w = w; c._h = h;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  function lights(scene, sky, ground, hemi, sun) {
+    scene.add(new T.HemisphereLight(sky, ground, hemi));
+    const d = new T.DirectionalLight(0xffffff, sun);
+    d.position.set(8, 20, 12);
+    scene.add(d);
+  }
+
+  // ---------- 三個遊戲場景 ----------
+  function buildCamp(night) {
+    const scene = new T.Scene(), anim = [];
+    const sky = night ? '#0b132b' : '#e8a87c';
+    scene.background = new T.Color(sky);
+    scene.fog = new T.Fog(sky, 55, 100);
+    if (night) lights(scene, 0x8fa8ff, 0x1d3528, 0.75, 0.45);
+    else lights(scene, 0xffd9a8, 0x3c5a3c, 0.85, 0.65);
+    mesh(scene, new T.PlaneGeometry(200, 200), mat(night ? '#234032' : '#3f6b42')).rotation.x = -Math.PI / 2;
+    mesh(scene, new T.CircleGeometry(7, 24), mat(night ? '#3b3a2c' : '#6b5d40'), 0, 0.02, 2).rotation.x = -Math.PI / 2;
+
+    tent(scene, wx(100), wz(72), 3.4, '#5d6d7e', '漢軍中軍帳');
+    tent(scene, 10, -10, 2.2, '#566573');
+    tent(scene, -17, 6, 2.2, '#566573');
+    tent(scene, 18, 3, 2.4, '#566573');
+    anim.push(fire(scene, wx(100), wz(146), 1.1));
+    anim.push(fire(scene, 11, 8, 0.8));
+    // 營寨木柵
+    for (let x = -19; x <= 19; x += 1.1) {
+      mesh(scene, new T.CylinderGeometry(0.02, 0.45, 2.6 + (Math.round(x * 7) % 3) * 0.2, 5), mat('#6e4b2a'), x, 1.3, -15);
+    }
+    // 營地南側的糧草與小帳
+    tent(scene, -9, 15, 2, '#566573');
+    tent(scene, 10, 17, 2, '#566573');
+    [[-6, 11], [-4.8, 11.4], [-5.4, 10.2], [7, 12.5], [8.2, 12]].forEach(([x, z]) => box(scene, 1.1, 1.1, 1.1, '#8a6236', x, 0.55, z));
+    [[-14, 13], [15, 14], [1, 17], [-3, 19], [5, 21], [-16, 20], [17, 20]].forEach(([x, z]) => {
+      cyl(scene, 0.25, 0.35, 1.2, 6, '#4a3525', x, 0.6, z);
+      mesh(scene, new T.ConeGeometry(1.4, 3, 7), mat('#1f4a33'), x, 2.6, z);
+    });
+    // 樹
+    [[-19, -8], [-21, 0], [-18, 13], [20, -7], [21, 11], [-12, -19], [6, -20], [17, -18]].forEach(([x, z]) => {
+      cyl(scene, 0.3, 0.4, 1.6, 6, '#4a3525', x, 0.8, z);
+      mesh(scene, new T.ConeGeometry(1.8, 4, 7), mat('#1f4a33'), x, 3.4, z);
+    });
+    if (night) {
+      const pts = [];
+      for (let i = 0; i < 90; i++) pts.push((Math.random() - 0.5) * 90, 6 + Math.random() * 22, -35 - Math.random() * 15);
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+      scene.add(new T.Points(g, new T.PointsMaterial({ color: 0xfff8e7, size: 0.3, fog: false })));
+    }
+    mesh(scene, new T.SphereGeometry(2, 20, 16),
+      new T.MeshBasicMaterial({ color: night ? 0xffeaa7 : 0xf39c12, fog: false }), 14, 7, -32);
+    return { scene, anim };
+  }
+
+  function buildFeast() {
+    const scene = new T.Scene(), anim = [];
+    scene.background = new T.Color('#132420');
+    scene.fog = new T.Fog('#132420', 55, 100);
+    lights(scene, 0xffe2b8, 0x2a1c12, 0.85, 0.45);
+    mesh(scene, new T.PlaneGeometry(200, 200), mat('#27463d')).rotation.x = -Math.PI / 2;
+    box(scene, 21.4, 0.1, 16.6, '#5a4030', wx(145), 0.03, wz(109));
+    box(scene, 11, 0.06, 8.8, '#8e2a20', wx(151), 0.1, wz(110));
+    [[-4.4, 0, 0.15, 8.8], [4.4, 0, 0.15, 8.8]].forEach(([x, , w, d]) => box(scene, w, 0.02, d, '#d4ac0d', wx(151) + x * 1.2, 0.14, wz(110)));
+
+    // 帳篷布牆（北、西高；東側留帳門）
+    const wall = (x1, y1, x2, y2, h) => {
+      const w = Math.max(0.35, wx(x2) - wx(x1)), d = Math.max(0.35, wz(y2) - wz(y1));
+      box(scene, w, h, d, '#7d5a3c', (wx(x1) + wx(x2)) / 2, h / 2, (wz(y1) + wz(y2)) / 2);
+      box(scene, w + 0.1, 0.2, d + 0.1, '#e6c27a', (wx(x1) + wx(x2)) / 2, h, (wz(y1) + wz(y2)) / 2);
+    };
+    wall(38, 26, 252, 26, 3.6);
+    wall(38, 26, 38, 192, 2.2);
+    wall(38, 192, 252, 192, 0.45);
+    wall(252, 26, 252, 98, 1.2);
+    wall(252, 156, 252, 192, 1.2);
+    [[38, 26], [252, 26], [38, 192], [252, 192], [145, 26]].forEach(([x, y]) => cyl(scene, 0.25, 0.25, 5, 8, '#6e3b14', wx(x), 2.5, wz(y)));
+    [98, 156].forEach(y => { cyl(scene, 0.22, 0.22, 3.2, 8, '#6c5ce7', wx(252), 1.6, wz(y)); });
+    label(scene, '帳門', { color: '#e6c27a', size: 0.9, x: wx(252), y: 3.8, z: wz(98) });
+    // 旗幟
+    [70, 105, 185, 220].forEach(x => {
+      box(scene, 1.4, 2.4, 0.08, '#922b21', wx(x), 2.1, wz(26) + 0.25);
+      label(scene, '楚', { color: '#ffeaa7', size: 0.9, x: wx(x), y: 2.3, z: wz(26) + 0.4 });
+    });
+    [[48, 38], [242, 38], [48, 182], [242, 182]].forEach(([x, y]) => {
+      cyl(scene, 0.12, 0.3, 1.5, 6, '#3b2a1a', wx(x), 0.75, wz(y));
+      anim.push(fire(scene, wx(x), wz(y), 0.55));
+      scene.children[scene.children.length - 1].position.y = 1.5;
+    });
+    // 宴席矮桌
+    [[84, 118], [122, 56], [172, 176], [214, 100]].forEach(([x, y]) => {
+      const g = group(scene, wx(x), 0, wz(y));
+      box(g, 2, 0.18, 1.1, '#7b4a22', 0, 0.75, 0);
+      [-0.8, 0.8].forEach(dx => box(g, 0.2, 0.7, 0.9, '#4a2c14', dx, 0.35, 0));
+      cyl(g, 0.16, 0.12, 0.3, 8, '#d4ac0d', -0.45, 1, 0);
+      cyl(g, 0.34, 0.28, 0.1, 10, '#ecf0f1', 0.35, 0.9, 0);
+      box(g, 0.36, 0.2, 0.26, '#b0563b', 0.35, 1.02, 0);
+    });
+    [['西（最尊）', 60, 76], ['北・次位', 108, 48], ['南・再次', 148, 184], ['東（最卑）', 228, 70], ['帳門外', 290, 176]]
+      .forEach(([s, x, y]) => label(scene, s, { color: '#d9d2c0', size: 0.75, x: wx(x), y: 0.5, z: wz(y) }));
+    return { scene, anim };
+  }
+
+  // ---------- 遊戲主畫面 ----------
+  function create(canvas, arrow) {
+    const renderer = makeRenderer(canvas, false);
+    const camera = new T.PerspectiveCamera(42, 1, 0.5, 200);
+    const scenes = { han_night: buildCamp(true), chu_feast: buildFeast(), han_dawn: buildCamp(false) };
+    const dyn = group(null); // 跨場景共用的物件，切場景時搬過去
+    const focus = new T.Vector3(), goal = new T.Vector3(), tmp = new T.Vector3();
+    let overview = false, current = null, lastT = 0, particles = [];
+
+    function actor(color, name, opts, nameColor = '#fff') {
+      const p = person(color, opts);
+      dyn.add(p.root);
+      mesh(p.root, new T.CircleGeometry(0.85, 16), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35 }), 0, 0.17, 0).rotation.x = -Math.PI / 2;
+      p.name = label(p.root, name, { color: nameColor, size: 0.95, y: 0.25, z: 1.25 });
+      return p;
+    }
+
+    const hero = actor('#c0392b', '劉邦', { beard: true, hat: '#2c3e50' }, '#ffeaa7');
+    const looks = {
+      fanzeng: { beard: true, hair: '#e5e8e8' },
+      xiangyu: { hat: '#d4ac0d' },
+      fankuai: { beard: true, hat: '#7f8c8d' }
+    };
+    const npcs = {};
+    let uncle = null; // 宴席上坐在項羽旁的項伯
+
+    const ring = mesh(dyn, new T.TorusGeometry(1.2, 0.09, 8, 32), glowMat('#f1c40f'), 0, 0.22, 0);
+    ring.rotation.x = Math.PI / 2;
+    const mark = group(dyn);
+    box(mark, 0.34, 0.8, 0.34, '#f1c40f', 0, 0.45, 0).material = glowMat('#f1c40f');
+    glow(mark, 0.34, 0.3, 0.34, '#f1c40f', 0, -0.3, 0);
+
+    const chests = [0, 1].map(() => {
+      const g = group(dyn);
+      chest(g, 0.9);
+      label(g, '寶箱?', { color: '#f1c40f', size: 0.8, y: 2 });
+      return g;
+    });
+
+    // 劇情特效
+    const fx = group(dyn);
+    const jade = mesh(fx, new T.TorusGeometry(0.75, 0.22, 10, 24, Math.PI * 1.7), mat('#2ecc71'));
+    jade.material = new T.MeshLambertMaterial({ color: 0x2ecc71, emissive: 0x145a32 });
+    const sword = group(fx);
+    glow(sword, 0.16, 0.06, 2.4, '#ffffff', 0, 0, 1.9);
+    box(sword, 0.7, 0.14, 0.18, '#d4ac0d', 0, 0, 0.7);
+    mesh(sword, new T.TorusGeometry(2.4, 0.05, 6, 30, 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })).rotation.x = Math.PI / 2;
+    const shock = mesh(fx, new T.TorusGeometry(1, 0.14, 8, 36), new T.MeshBasicMaterial({ color: 0xff4757, transparent: true }));
+    shock.rotation.x = Math.PI / 2;
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const m = glow(dyn, 0.28, 0.28, 0.28, color, wx(x), 1.4, wz(y));
+        particles.push({ m, vx: (Math.random() - 0.5) * 9, vy: 3 + Math.random() * 7, vz: (Math.random() - 0.5) * 9, life: 0.5 + Math.random() * 0.6 });
+      }
+    }
+
+    function walk(p, t, moving) {
+      const s = moving ? Math.sin(t * 13) * 0.7 : 0;
+      p.legs[0].rotation.x = s; p.legs[1].rotation.x = -s;
+      p.arms[0].rotation.x = -s; p.arms[1].rotation.x = s;
+      p.body.position.y = moving ? Math.abs(Math.sin(t * 13)) * 0.12 : Math.sin(t * 2.4 + p.root.position.x) * 0.06;
+    }
+
+    function updateCamera(state, dt, snap) {
+      const elev = 54 * Math.PI / 180;
+      const vTan = Math.tan(camera.fov * Math.PI / 360), hTan = vTan * camera.aspect;
+      // 要看到的寬度（世界單位）：跟隨模式拉近，全景模式容納整張地圖
+      const viewW = overview ? 33 : 17, viewD = overview ? 23 : 14;
+      const dist = Math.max(viewW / 2 / hTan, viewD * Math.sin(elev) / 2 / vTan);
+      if (overview) goal.set(0, 0, 0.5);
+      else {
+        const halfW = dist * hTan, limX = Math.max(0, 16.5 - halfW);
+        goal.set(T.MathUtils.clamp(wx(state.player.x), -limX, limX), 0,
+          T.MathUtils.clamp(wz(state.player.y) + 0.5, -4, 8));
+      }
+      if (snap) focus.copy(goal); else focus.lerp(goal, 1 - Math.exp(-dt * 6));
+      const sh = state.shake > 0 ? 0.35 : 0;
+      camera.position.set(focus.x + (Math.random() - 0.5) * sh,
+        dist * Math.sin(elev) + (Math.random() - 0.5) * sh, focus.z + dist * Math.cos(elev));
+      camera.lookAt(focus.x, 0.8, focus.z);
+    }
+
+    function render(state, t) {
+      const dt = Math.min(0.05, t - lastT || 0.016);
+      lastT = t;
+      fit(renderer, camera, canvas.clientWidth, canvas.clientHeight);
+      const sc = scenes[state.scene];
+      const changed = current !== sc;
+      if (changed) {
+        current = sc;
+        sc.scene.add(dyn);
+        particles.forEach(p => dyn.remove(p.m));
+        particles = [];
+      }
+      sc.anim.forEach(f => f(t));
+
+      const p = state.player;
+      hero.root.position.set(wx(p.x), 0, wz(p.y));
+      const face = { down: 0, up: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 }[p.dir];
+      const diff = Math.atan2(Math.sin(face - hero.body.rotation.y), Math.cos(face - hero.body.rotation.y));
+      hero.body.rotation.y += diff * Math.min(1, dt * 14);
+      walk(hero, t, state.moving);
+
+      let target = null;
+      state.stages.forEach((s, i) => {
+        const n = npcs[s.id] || (npcs[s.id] = actor(s.color, s.name, looks[s.id]));
+        n.root.visible = s.scene === state.scene;
+        if (!n.root.visible) return;
+        n.root.position.set(wx(s.x), 0, wz(s.y));
+        const isTarget = i === state.stageIdx && !s.done;
+        if (isTarget) target = n;
+        n.name.material.opacity = s.done ? 0.55 : 1;
+        // 面向劉邦
+        n.body.rotation.y = s.done ? 0 : Math.atan2(wx(p.x) - n.root.position.x, wz(p.y) - n.root.position.z);
+        walk(n, t, false);
+        if (isTarget && state.anim) {
+          if (state.anim === 'sword') { n.body.rotation.y = t * 7; n.arms[1].rotation.x = -1.6; }
+          if (state.anim === 'jade') n.arms[1].rotation.x = -2.2 - Math.abs(Math.sin(t * 5)) * 0.6;
+          if (state.anim === 'fankuai') n.body.position.y = Math.abs(Math.sin(t * 9)) * 0.7;
+        }
+      });
+      if (!uncle) uncle = actor('#2980b9', '項伯', {});
+      uncle.root.visible = state.scene === 'chu_feast';
+      uncle.root.position.set(wx(72), 0, wz(92));
+
+      ring.visible = mark.visible = !!target;
+      arrow.style.display = 'none';
+      if (target) {
+        const q = target.root.position;
+        ring.position.set(q.x, 0.22, q.z);
+        ring.scale.setScalar(1 + Math.sin(t * 6) * 0.12);
+        mark.position.set(q.x, 4.4 + Math.sin(t * 5) * 0.25, q.z);
+        mark.rotation.y = t * 2.5;
+      }
+
+      state.chests.forEach((c, i) => {
+        chests[i].visible = !!c;
+        if (!c) return;
+        chests[i].position.set(wx(c.x), Math.abs(Math.sin(t * 3 + i)) * 0.3, wz(c.y));
+        chests[i].rotation.y = Math.sin(t * 1.5 + i) * 0.25;
+      });
+
+      const a = state.anim;
+      jade.visible = a === 'jade'; sword.visible = a === 'sword'; shock.visible = a === 'fankuai' || a === 'break' || a === 'boom';
+      if (target) {
+        const q = target.root.position;
+        jade.position.set(q.x, 5.9 + Math.sin(t * 6) * 0.3, q.z); jade.rotation.y = Math.sin(t * 3) * 0.6;
+      }
+      if (a === 'sword') { sword.position.set(wx(172), 1.6, wz(120)); sword.rotation.y = t * 9; }
+      if (shock.visible) {
+        // 特效位置：樊噲在帳門、其餘跟著劉邦
+        const at = a === 'fankuai' ? { x: 284, y: 128 } : a === 'break' ? { x: 225, y: 118 } : p;
+        const k = (t * 1.4) % 1;
+        shock.position.set(wx(at.x), 0.5, wz(at.y));
+        shock.scale.set(1 + k * 4, 1 + k * 4, 1);
+        shock.material.opacity = 1 - k;
+      }
+
+      particles = particles.filter(q => {
+        q.life -= dt; q.vy -= 22 * dt;
+        q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt;
+        if (q.life > 0) return true;
+        dyn.remove(q.m);
+        return false;
+      });
+
+      updateCamera(state, dt, changed);
+      // 目標在畫面外時顯示指引箭頭
+      if (target) {
+        camera.updateMatrixWorld();
+        tmp.copy(target.root.position).setY(1.5).project(camera);
+        if (Math.abs(tmp.x) > 0.95 || Math.abs(tmp.y) > 0.95) {
+          const m = Math.max(Math.abs(tmp.x), Math.abs(tmp.y));
+          const nx = tmp.x / m * 0.86, ny = tmp.y / m * 0.86;
+          const W = canvas.clientWidth, H = canvas.clientHeight;
+          arrow.style.display = 'block';
+          arrow.style.transform = `translate(${(nx + 1) / 2 * W}px, ${(1 - ny) / 2 * H}px) rotate(${Math.atan2(-tmp.y * H, tmp.x * W)}rad)`;
+        }
+      }
+      renderer.render(sc.scene, camera);
+    }
+
+    // 點擊判定：把角色腳底到頭頂投影回螢幕，比對距離
+    function hit(clientX, clientY, gx, gy) {
+      const r = canvas.getBoundingClientRect();
+      return [0.3, 1.5, 2.6].some(h => {
+        tmp.set(wx(gx), h, wz(gy)).project(camera);
+        const sx = r.left + (tmp.x + 1) / 2 * r.width, sy = r.top + (1 - tmp.y) / 2 * r.height;
+        return Math.hypot(clientX - sx, clientY - sy) < 34;
+      });
+    }
+
+    return { render, hit, spawnParticles, toggleView: () => (overview = !overview) };
+  }
+
+  // ---------- 前情提要：左右兩座立體小舞台 ----------
+  function createPrologue(canvas) {
+    let renderer, camera, scene, raf = 0, tick;
+    function build() {
+      renderer = makeRenderer(canvas, false);
+      camera = new T.PerspectiveCamera(34, 1.6, 0.5, 100);
+      scene = new T.Scene();
+      scene.background = new T.Color('#0b0e1a');
+      lights(scene, 0xffffff, 0x333344, 0.7, 0.6);
+      const L = group(scene, -5.2, 0, 0), R = group(scene, 5.2, 0, 0);
+      box(L, 9.6, 0.6, 7, '#3a1410', 0, -0.3, 0);
+      box(R, 9.6, 0.6, 7, '#12304f', 0, -0.3, 0);
+      box(scene, 0.25, 3.2, 7, '#e6c27a', 0, 1, 0);
+
+      // 左：項羽與大坑
+      box(L, 6, 0.1, 3, '#0d0404', 0.3, 0.06, 1.3);
+      [[0.3, -0.2, 6.4, 0.25], [0.3, 2.8, 6.4, 0.25], [-2.8, 1.3, 0.25, 3], [3.4, 1.3, 0.25, 3]]
+        .forEach(([x, z, w, d]) => box(L, w, 0.4, d, '#c0392b', x, 0.2, z));
+      const boss = person('#c0392b', { beard: true, hat: '#111111' });
+      boss.root.position.set(-1.2, 0, -1.8);
+      L.add(boss.root);
+      const flames = [fire(L, 1.6, -1.9, 1), fire(L, -3.6, -1, 0.8)];
+      const soldiers = [0, 1, 2, 3].map(i => {
+        const s = person('#7f8c8d', { hat: '#555555' });
+        s.root.scale.setScalar(0.55);
+        s.root.position.set(-1.8 + i * 1.4, 0, 1.3);
+        L.add(s.root);
+        return s;
+      });
+
+      // 右：劉邦、約法三章、封存府庫
+      const hero = person('#2980b9', { beard: true, hat: '#2c3e50' });
+      hero.root.position.set(0.4, 0, -0.6);
+      R.add(hero.root);
+      const board = group(R, -2.6, 0, -0.8);
+      box(board, 2.2, 2.4, 0.2, '#f9e79f', 0, 1.7, 0);
+      box(board, 2.5, 0.25, 0.3, '#d4ac0d', 0, 2.95, 0);
+      box(board, 0.2, 0.7, 0.2, '#6e3b14', 0, 0.25, 0);
+      label(board, '約法', { color: '#ffd86b', size: 0.75, y: 2.15, z: 0.2 });
+      label(board, '三章', { color: '#ffd86b', size: 0.75, y: 1.35, z: 0.2 });
+      const vault = group(R, 2.5, 0, 0.9);
+      chest(vault, 1.5);
+      [-0.5, 0.5].forEach(a => { box(vault, 3.2, 0.32, 0.06, '#e74c3c', 0, 0.95, 0.92).rotation.z = a; });
+      box(vault, 0.8, 0.8, 0.1, '#ffeaa7', 0, 0.95, 0.97);
+      label(vault, '封', { color: '#ff5b4a', size: 0.75, y: 0.95, z: 1.1 });
+
+      tick = t => {
+        flames.forEach(f => f(t));
+        soldiers.forEach((s, i) => {
+          const k = (t * 0.35 + i * 0.25) % 1;
+          s.root.position.y = -k * 1.6;
+          s.root.rotation.z = Math.sin(k * 3 + i) * 0.3;
+        });
+        vault.position.y = Math.sin(t * 2) * 0.12 + 0.12;
+        hero.body.position.y = Math.sin(t * 2.4) * 0.07;
+        boss.arms[1].rotation.x = -1.8 + Math.sin(t * 3) * 0.25;
+        camera.position.set(Math.sin(t * 0.4) * 2.5, 9.5, 19);
+        camera.lookAt(0, 1.6, 0);
+      };
+    }
+    function frame(now) {
+      const w = canvas.clientWidth;
+      fit(renderer, camera, w, canvas.clientHeight);
+      tick(now / 1000);
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(frame);
+    }
+    return {
+      start() { if (!renderer) build(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); },
+      stop() { cancelAnimationFrame(raf); }
+    };
+  }
+
+  // ---------- 范增三振舞 ----------
+  function createEgg(canvas) {
+    let renderer, camera, scene, fz, jadeArm, hearts, shut, spots, raf = 0, raised = false, wink = 'left';
+    function build() {
+      renderer = makeRenderer(canvas, true);
+      camera = new T.PerspectiveCamera(36, 0.9, 0.5, 100);
+      camera.position.set(0, 3.8, 11.5);
+      camera.lookAt(0, 2.1, 0);
+      scene = new T.Scene();
+      lights(scene, 0xffffff, 0x553366, 0.55, 0.35);
+      spots = [0xff0096, 0x00e5ff].map(c => { const l = new T.PointLight(c, 0.7, 20); scene.add(l); return l; });
+      cyl(scene, 2.8, 3, 0.3, 24, '#6c3483', 0, -0.15, 0);
+      fz = person('#5b2c6f', { beard: true, hair: '#e5e8e8', hat: '#d4ac0d' });
+      scene.add(fz.root);
+      shut = [-1, 1].map(s => {
+        const g = group(fz.head, s * 0.2, 0.08, 0.43);
+        [-1, 1].forEach(u => { box(g, 0.24, 0.06, 0.04, '#1b1410', 0, u * 0.05, 0).rotation.z = u * s * 0.45; });
+        return g;
+      });
+      jadeArm = fz.arms[1];
+      const jade = mesh(jadeArm, new T.TorusGeometry(0.42, 0.15, 10, 24, Math.PI * 1.7),
+        new T.MeshLambertMaterial({ color: 0x2ecc71, emissive: 0x145a32 }), 0.05, -1.4, 0.1);
+      jade.rotation.z = -0.4;
+      hearts = [-1, 1].map(s => label(scene, '♥', { color: '#ff4d7d', size: 1.1, x: s * 1.5, y: 3.6, z: 0.5 }));
+    }
+    function frame(now) {
+      const t = now / 1000, beat = t * Math.PI / 0.28;
+      fit(renderer, camera, canvas.clientWidth, canvas.clientHeight);
+      fz.root.position.set(Math.sin(beat / 2) * 0.45, Math.abs(Math.sin(beat)) * 0.3, 0);
+      fz.root.rotation.z = -Math.sin(beat / 2) * 0.12;
+      fz.root.rotation.y = Math.sin(beat / 4) * 0.3;
+      fz.legs[0].rotation.z = -0.18; fz.legs[1].rotation.z = 0.18;
+      fz.arms[0].rotation.z = -0.5 - Math.sin(beat / 2) * 0.5;
+      fz.arms[0].rotation.x = -0.9;
+      jadeArm.rotation.z += ((raised ? 2.6 : 0.5) - jadeArm.rotation.z) * 0.3;
+      const i = wink === 'left' ? 0 : 1;
+      [0, 1].forEach(k => { fz.eyes[k].visible = k !== i; shut[k].visible = k === i; hearts[k].visible = k === i; });
+      hearts[i].position.y = 3.6 + Math.sin(beat) * 0.2;
+      spots.forEach((l, k) => l.position.set(Math.sin(t * 3 + k * Math.PI) * 5, 5, 3));
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(frame);
+    }
+    return {
+      start() { if (!renderer) build(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); },
+      stop() { cancelAnimationFrame(raf); },
+      pose(isRaised, side) { raised = isRaised; wink = side; }
+    };
+  }
+
+  return { supported, create, createPrologue, createEgg };
+})();
+</script>
+<script>
+// 遊戲流程與規則（畫面呈現在 world3d.js）
+// HP 175 結局播放的圖片（想換成 GIF，改這個路徑即可）
+const ENDING_DANCE_SRC = 'data:image/jpeg;base64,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';
+
+document.addEventListener('DOMContentLoaded', () => {
+if (!window.THREE || !World3D.supported()) {
+  document.getElementById('modal-screen').innerHTML =
+    '<div class="card">3D 畫面無法啟動。請確認網路連線正常（需下載 3D 函式庫），並使用支援 WebGL 的瀏覽器後重新整理。</div>';
+  return;
+}
+// ================= 遊戲狀態 =================
+const canvas = document.getElementById('game');
+const fzStage = document.getElementById('egg-stage');
+let hp = 100, maxHp = 100, love = 45, rage = 0, correctCount = 0, totalAnswered = 0;
+let chestOpened = false, eggPlaying = false;
+const CHEST = { x: 196, y: 54 };
+// 三幕偽裝成「寶箱?」的補給寶箱座標
+const HEAL_CHESTS = {
+  han_night: { x: 276, y: 128, opened: false }, // 第一幕：月亮正下方地面
+  chu_feast: { x: 48,  y: 136, opened: false }, // 第二幕：項羽背後
+  han_dawn:  { x: 30,  y: 122, opened: false }  // 第三幕：漢軍中軍帳篷左邊
+};
+let wrongList = [], started = false, locked = false;
+let currentStageIdx = 0, currentScene = 'han_night';
+let player = { x: 160, y: 178, dir: 'up', step: 0 };
+let keys = { up: false, down: false, left: false, right: false };
+let tick = 0, shake = 0, activeAnim = null, animTimer = 0;
+let seatCooldown = 0;
+let prologueActive = false;
+window.isEggPlaying = () => eggPlaying;
+window.shouldPlayBgm = () => (started || prologueActive) && !eggPlaying;
+const world = World3D.create(canvas, document.getElementById('target-arrow'));
+const egg = World3D.createEgg(document.getElementById('egg-canvas'));
+const prologue = World3D.createPrologue(document.getElementById('prologue-canvas'));
+
+function safeBind(id, evt, fn) {
+  try {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener(evt, fn);
+  } catch (e) { console.error(e); }
+}
+
+safeBind('start-btn', 'click', () => {
+  ensureAudio();
+  sfx.ok();
+  bgm.start();
+  document.getElementById('modal-screen').classList.add('hidden');
+  resetGame();
+  showPrologue();
+});
+
+safeBind('sound-btn', 'click', () => {
+  soundOn = !soundOn;
+  document.getElementById('sound-btn').textContent = soundOn ? '🔊 BGM' : '🔇';
+  bgm.syncMute();
+});
+
+safeBind('enter-act1-btn', 'click', () => {
+  ensureAudio();
+  sfx.talk();
+  bgm.start();
+  prologueActive = false;
+  prologue.stop();
+  document.getElementById('prologue-screen').classList.remove('active');
+  started = true;
+});
+
+['up', 'down', 'left', 'right'].forEach(d => {
+  const el = document.getElementById('dp-' + d);
+  if (!el) return;
+  const start = e => { if (e.cancelable) e.preventDefault(); ensureAudio(); keys[d] = true; };
+  const end = e => { if (e.cancelable) e.preventDefault(); keys[d] = false; };
+  el.addEventListener('touchstart', start, { passive: false });
+  el.addEventListener('touchend', end, { passive: false });
+  el.addEventListener('mousedown', start);
+  el.addEventListener('mouseup', end);
+  el.addEventListener('mouseleave', end);
+});
+
+function resetGame() {
+  hp = 100; maxHp = 100; love = 45; rage = 0; correctCount = 0; totalAnswered = 0;
+  chestOpened = false; eggPlaying = false;
+  Object.values(HEAL_CHESTS).forEach(c => { c.opened = false; });
+  wrongList = []; locked = false; activeAnim = null;
+  currentStageIdx = 0; currentScene = 'han_night';
+  player = { x: 160, y: 178, dir: 'up', step: 0 };
+  STAGES.forEach(s => { s.done = false; });
+  updateHUD();
+}
+
+function updateHUD() {
+  hp = Math.max(0, Math.min(maxHp, hp));
+  love = Math.max(0, Math.min(100, love));
+  rage = Math.max(0, Math.min(100, rage));
+  const hpBg = document.getElementById('bar-hp-bg');
+  if (hpBg) hpBg.style.width = Math.min(64, Math.round(36 * (maxHp / 100))) + 'px';
+  document.getElementById('bar-hp').style.width = Math.round((hp / maxHp) * 100) + '%';
+  const hpTxt = document.getElementById('hp-text');
+  if (hpTxt) hpTxt.textContent = `${Math.round(hp)}/${Math.round(maxHp)}`;
+  const barLove = document.getElementById('bar-love');
+  if (barLove) barLove.style.width = love + '%';
+  document.getElementById('bar-rage').style.width = rage + '%';
+  const heroBadge = document.getElementById('hero-badge');
+  if (heroBadge) heroBadge.classList.toggle('active', chestOpened);
+  document.getElementById('prog-text').textContent = `進度 ${STAGES.filter(s => s.done).length}/${STAGES.length}`;
+  document.getElementById('scene-badge').textContent = SCENES[currentScene].label;
+  const qb = document.getElementById('quest-bar');
+  qb.textContent = currentStageIdx < STAGES.length
+    ? STAGES[currentStageIdx].questHint
+    : '全數通關！劉邦成功脫身並整肅軍紀。';
+}
+
+function switchScene(sceneKey, spawnX, spawnY) {
+  locked = true;
+  currentScene = sceneKey;
+  player.x = spawnX;
+  player.y = spawnY;
+  const banner = document.getElementById('scene-banner');
+  document.getElementById('banner-title').textContent = SCENES[sceneKey].label;
+  document.getElementById('banner-sub').textContent = SCENES[sceneKey].sub;
+  banner.classList.add('active');
+  sfx.ok();
+  updateHUD();
+  setTimeout(() => {
+    banner.classList.remove('active');
+    locked = false;
+  }, 1800);
+}
+
+function isChestVisible() {
+  return currentScene === 'chu_feast' && currentStageIdx === 2 && !chestOpened && !STAGES[2].done;
+}
+
+function getActiveHealChest() {
+  const hc = HEAL_CHESTS[currentScene];
+  return hc && !hc.opened ? hc : null;
+}
+
+function triggerHealChest() {
+  const hc = getActiveHealChest();
+  if (!hc) return;
+  hc.opened = true;
+  sfx.ok();
+  spawnParticles(hc.x, hc.y, '#2ecc71', 16);
+  if (hp < maxHp) {
+    const healAmt = Math.max(35, Math.round(maxHp / 3));
+    const before = hp;
+    hp = Math.min(maxHp, hp + healAmt);
+    updateHUD();
+    showQuickToast(`獲得行軍乾糧與金創藥！\n💚 HP 回復 +${Math.round(hp - before)}（目前 ${Math.round(hp)}/${Math.round(maxHp)}）`, '補給寶箱');
+  } else {
+    maxHp += 25;
+    hp = maxHp;
+    updateHUD();
+    showQuickToast(`目前血量已全滿，氣勢如虹！\n✨ HP 上限額外提升 +25（目前 ${Math.round(hp)}/${Math.round(maxHp)}）`, '補給寶箱');
+  }
+}
+
+function getNearestStage() {
+  let best = null, bestD = 36;
+  for (const s of STAGES) {
+    if (s.scene !== currentScene) continue;
+    const d = Math.hypot(player.x - s.x, player.y - s.y);
+    if (d < bestD) { best = s; bestD = d; }
+  }
+  return best;
+}
+
+safeBind('btn-a', 'click', () => {
+  if (!started || eggPlaying) return;
+  if (locked) {
+    const nb = document.getElementById('next-btn');
+    if (nb.style.display !== 'none') nb.click();
+    return;
+  }
+  const hc = getActiveHealChest();
+  if (hc && Math.hypot(player.x - hc.x, player.y - hc.y) < 34) {
+    triggerHealChest();
+    return;
+  }
+  if (isChestVisible() && Math.hypot(player.x - CHEST.x, player.y - CHEST.y) < 34) {
+    triggerFanzengDanceEgg();
+    return;
+  }
+  const target = getNearestStage();
+  if (!target) {
+    const cur = STAGES[currentStageIdx];
+    showQuickToast(cur ? `附近沒有人，請靠近頭頂有「!」的【${cur.name}】按 A！` : '附近沒有人！');
+    return;
+  }
+  const targetIdx = STAGES.indexOf(target);
+  if (targetIdx < currentStageIdx) {
+    rage = Math.min(100, rage + 5);
+    shake = 4; sfx.bad(); updateHUD();
+    showQuickToast(`【${target.name}】已經問過囉！別再來回試探惹惱楚軍（怒氣 +5）。\n請去找目前的目標【${STAGES[currentStageIdx].name}】。`, target.name);
+    if (rage >= 100) showEnding(true);
+  } else if (targetIdx > currentStageIdx) {
+    rage = Math.min(100, rage + 8);
+    shake = 5; sfx.bad(); updateHUD();
+    showQuickToast(`還沒輪到這一段喔！貿然驚動【${target.name}】會引起懷疑（怒氣 +8）。\n先去找【${STAGES[currentStageIdx].name}】吧！`, target.name);
+    if (rage >= 100) showEnding(true);
+  } else {
+    triggerStage(target);
+  }
+});
+
+safeBind('btn-b', 'click', () => {
+  if (!started || locked || eggPlaying) return;
+  showWrongBookModal();
+});
+
+function handleCanvasTap(clientX, clientY) {
+  if (!started || locked || eggPlaying) return;
+  const hc = getActiveHealChest();
+  if (hc && world.hit(clientX, clientY, hc.x, hc.y)) {
+    triggerHealChest();
+    return;
+  }
+  if (isChestVisible() && world.hit(clientX, clientY, CHEST.x, CHEST.y)) {
+    triggerFanzengDanceEgg();
+    return;
+  }
+  const cur = STAGES[currentStageIdx];
+  if (cur && cur.scene === currentScene && world.hit(clientX, clientY, cur.x, cur.y)) {
+    triggerStage(cur);
+  }
+}
+canvas.addEventListener('click', e => handleCanvasTap(e.clientX, e.clientY));
+
+// 鍵盤操作（電腦上遊玩用）
+const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
+window.addEventListener('keydown', e => {
+  const d = KEYMAP[e.key];
+  if (d) { e.preventDefault(); keys[d] = true; return; }
+  if (e.repeat) return;
+  if (e.key === 'j' || e.key === ' ') { e.preventDefault(); document.getElementById('btn-a').click(); }
+  if (e.key === 'k') document.getElementById('btn-b').click();
+});
+window.addEventListener('keyup', e => { const d = KEYMAP[e.key]; if (d) keys[d] = false; });
+window.addEventListener('blur', () => { keys.up = keys.down = keys.left = keys.right = false; });
+
+safeBind('view-btn', 'click', () => {
+  document.getElementById('view-btn').textContent = world.toggleView() ? '🗺️ 全景' : '🎥 跟隨';
+});
+
+// ================= 前情提要過場動畫（3D） =================
+function showPrologue() {
+  prologueActive = true;
+  document.getElementById('prologue-screen').classList.add('active');
+  prologue.start();
+}
+
+// ================= 范增三振舞滿版彩蛋 =================
+function triggerFanzengDanceEgg() {
+  if (eggPlaying || chestOpened) return;
+  chestOpened = true;
+  eggPlaying = true;
+  locked = true;
+  bgm.pauseForEgg();
+  ensureAudio();
+
+  const screen = document.getElementById('easter-egg-screen');
+  const phaseEl = document.getElementById('egg-phase');
+  const counterEl = document.getElementById('raise-counter');
+  screen.classList.add('active');
+  egg.start();
+
+  const phases = [
+    { label: '一舉・示之！（左眼啾咪）', count: '示之 1/3', wink: 'left',  bg1: '#4a1c6b', bg2: '#f1c40f' },
+    { label: '二舉・示之！（右眼啾咪）', count: '示之 2/3', wink: 'right', bg1: '#8e1b3a', bg2: '#00bcd4' },
+    { label: '三舉・以玦示之者三！',     count: '示之 3/3', wink: 'left',  bg1: '#1b4f72', bg2: '#ff4081' }
+  ];
+  const melody = [
+    587.33, 0, 587.33, 698.46, 783.99, 0, 698.46, 587.33,
+    523.25, 0, 587.33, 659.25, 587.33, 0, 440.00, 523.25,
+    587.33, 0, 587.33, 698.46, 880.00, 0, 783.99, 698.46,
+    659.25, 0, 587.33, 523.25, 587.33, 0, 587.33, 0
+  ];
+  let step = 0;
+  const startTime = Date.now();
+  const totalMs = 5500;
+
+  function playKick() { beep(150, 0.11, 'sine', 0.18, 42); }
+  function playClap() {
+    beep(920, 0.04, 'triangle', 0.07, 420);
+    setTimeout(() => beep(1240, 0.03, 'square', 0.04, 600), 18);
+  }
+
+  const musicTimer = setInterval(() => {
+    const mFreq = melody[step % melody.length];
+    if (step % 2 === 0) playKick();
+    if (step % 4 === 2) playClap();
+    if (mFreq > 0) {
+      beep(mFreq, 0.11, 'sawtooth', 0.07, mFreq * 1.02);
+      beep(mFreq * 0.5, 0.11, 'square', 0.04);
+    }
+    const elapsed = Date.now() - startTime;
+    const pIdx = Math.min(2, Math.floor(elapsed / 1833));
+    const phaseElapsed = elapsed - pIdx * 1833;
+    egg.pose(phaseElapsed < 1100, phases[pIdx].wink);
+    phaseEl.textContent = phases[pIdx].label;
+    if (counterEl) counterEl.textContent = phases[pIdx].count;
+    screen.style.background = step % 2 === 0 ? phases[pIdx].bg1 : phases[pIdx].bg2;
+    step++;
+  }, 150);
+
+  setTimeout(() => {
+    clearInterval(musicTimer);
+    egg.stop();
+    screen.classList.remove('active');
+    eggPlaying = false;
+    bgm.resumeAfterEgg();
+    const dmg = Math.round(maxHp / 3);
+    hp = Math.max(0, hp - dmg);
+    sfx.boom();
+    shake = 14;
+    updateHUD();
+    showQuickToast(`因目睹范增「以玦示之者三」三振舞太傷眼睛，HP 扣除 1/3（-${dmg}）！\n🎉 已獲得金色稱號：【勇者】（顯示於上方火力值後方）`, '神秘寶箱');
+  }, totalMs);
+}
+
+function showQuickToast(msg, speaker = '系統') {
+  locked = true;
+  const ov = document.getElementById('overlay');
+  ov.classList.add('active');
+  document.getElementById('speaker').textContent = speaker;
+  document.getElementById('plot-box').style.display = 'none';
+  document.getElementById('dialog-text').textContent = msg;
+  document.getElementById('options').innerHTML = '';
+  document.getElementById('feedback').style.display = 'none';
+  const nb = document.getElementById('next-btn');
+  nb.style.display = 'block'; nb.textContent = '知道了';
+  nb.onclick = () => { ov.classList.remove('active'); locked = false; };
+}
+
+function spawnParticles(x, y, color, count = 12) {
+  world.spawnParticles(x, y, color, count);
+}
+
+function triggerStage(stage) {
+  locked = true; sfx.talk();
+  if (stage.anim && stage.anim !== 'none') {
+    activeAnim = stage.anim; animTimer = 90;
+    if (stage.anim === 'sword') sfx.sword();
+    if (stage.anim === 'fankuai' || stage.anim === 'break' || stage.anim === 'boom') { sfx.boom(); shake = 12; }
+    if (stage.anim === 'break') spawnParticles(225, 118, '#74b9ff', 18);
+  }
+  let qi = 0;
+  const showIntro = () => {
+    const ov = document.getElementById('overlay');
+    ov.classList.add('active');
+    document.getElementById('speaker').textContent = `${stage.name}（步驟 ${currentStageIdx + 1}/${STAGES.length}）`;
+    const pb = document.getElementById('plot-box');
+    pb.style.display = 'block';
+    pb.textContent = stage.plotSummary;
+    document.getElementById('dialog-text').textContent = stage.intro;
+    document.getElementById('options').innerHTML = '';
+    document.getElementById('feedback').style.display = 'none';
+    const nb = document.getElementById('next-btn');
+    nb.style.display = 'block'; nb.textContent = '開始應對 (A)';
+    nb.onclick = () => showQuestion();
+  };
+  const showOutro = () => {
+    stage.done = true;
+    currentStageIdx++;
+    updateHUD();
+    document.getElementById('speaker').textContent = `${stage.name}（情節銜接）`;
+    document.getElementById('plot-box').style.display = 'none';
+    document.getElementById('dialog-text').textContent = stage.outroMsg;
+    document.getElementById('options').innerHTML = '';
+    document.getElementById('feedback').style.display = 'none';
+    const nb = document.getElementById('next-btn');
+    nb.style.display = 'block';
+    nb.textContent = currentStageIdx >= STAGES.length ? '查看結局' : '繼續前進';
+    nb.onclick = () => {
+      document.getElementById('overlay').classList.remove('active');
+      locked = false; activeAnim = null;
+      if (currentStageIdx >= STAGES.length) {
+        showEnding(false);
+        return;
+      }
+      const nextStage = STAGES[currentStageIdx];
+      if (nextStage.scene !== currentScene) {
+        const spawn = nextStage.scene === 'chu_feast' ? { x: 148, y: 158 } : { x: 160, y: 178 };
+        switchScene(nextStage.scene, spawn.x, spawn.y);
+      }
+    };
+  };
+  const showQuestion = () => {
+    if (qi >= stage.questions.length) { showOutro(); return; }
+    const qObj = stage.questions[qi];
+    document.getElementById('speaker').textContent = `${stage.name} (${qi + 1}/${stage.questions.length})`;
+    document.getElementById('plot-box').style.display = 'none';
+    document.getElementById('dialog-text').textContent = qObj.q;
+    const optsDiv = document.getElementById('options');
+    optsDiv.innerHTML = '';
+    const fb = document.getElementById('feedback'); fb.style.display = 'none';
+    const nb = document.getElementById('next-btn'); nb.style.display = 'none';
+
+    qObj.opts.forEach((optText, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opt-btn';
+      btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+      btn.addEventListener('click', () => {
+        totalAnswered++;
+        Array.from(optsDiv.children).forEach(b => b.disabled = true);
+        if (idx === qObj.ans) {
+          btn.classList.add('correct'); correctCount++; love += 6; rage -= 4; sfx.ok();
+          fb.innerHTML = `<b>${qObj.okMsg}</b><br>📖 解析：${qObj.exp}`;
+        } else {
+          btn.classList.add('wrong'); optsDiv.children[qObj.ans].classList.add('correct');
+          hp = Math.max(0, hp - 15); love -= 4; rage += 14; shake = 8; sfx.bad();
+          wrongList.push({ q: qObj.q, ans: qObj.opts[qObj.ans], exp: qObj.exp });
+          fb.innerHTML = `<b>${qObj.badMsg}（HP -15）</b><br>📖 正解：${qObj.opts[qObj.ans]}<br>${qObj.exp}`;
+        }
+        updateHUD(); fb.style.display = 'block';
+        nb.style.display = 'block'; nb.textContent = '下一題';
+        nb.onclick = () => { if (rage >= 100) { showEnding(true); return; } qi++; showQuestion(); };
+      });
+      optsDiv.appendChild(btn);
+    });
+  };
+  showIntro();
+}
+
+function showWrongBookModal() {
+  locked = true;
+  const m = document.getElementById('modal-screen');
+  m.classList.remove('hidden');
+  let html = `<div class="title-main" style="font-size:22px;margin:6px 0 10px;">目前戰況與錯題本</div>
+    <div class="card">HP：<b>${Math.round(hp)}/${Math.round(maxHp)}</b> ｜ ❤ 好感：<b>${love}</b> ｜ 🔥 殺氣：<b>${rage}</b> ｜ 答對：<b>${correctCount}/${totalAnswered}</b></div>`;
+  if (wrongList.length === 0) html += `<div class="card">太強啦！目前沒有任何錯題，繼續保持！</div>`;
+  else wrongList.forEach((w, i) => { html += `<div class="wrong-item"><b>${i + 1}. ${w.q}</b><br>正解：${w.ans}<br>${w.exp}</div>`; });
+  html += `<button id="close-wb" class="next-btn" type="button" style="margin-top:12px;">返回遊戲</button>`;
+  m.innerHTML = html;
+  safeBind('close-wb', 'click', () => { m.classList.add('hidden'); locked = false; });
+}
+
+function showEnding(isDead) {
+  locked = true;
+  const m = document.getElementById('modal-screen');
+  m.classList.remove('hidden');
+  let title, desc;
+  if (isDead) {
+    title = '【玉碎鴻門・歷史改寫】';
+    desc = '殺氣值爆表！楚軍 40 萬大軍瞬間包圍霸上，劉邦沒能逃出鴻門大帳……';
+  } else if (correctCount >= 20) {
+    title = '【金蟬脫殼・霸業初成】';
+    desc = '完美神算！你扮演的劉邦成功化解危機並立誅內奸，堪比張良再世！';
+  } else if (correctCount >= 14) {
+    title = '【虎口餘生・暗度陳倉】';
+    desc = '雖然過程驚險萬分，但靠著機智與團隊合作成功逃回霸上！';
+  } else {
+    title = '【驚險回營・臥薪嚐膽】';
+    desc = '險些命喪劍舞之下，建議滑到下方複習錯題本再戰一次！';
+  }
+  const acc = totalAnswered ? Math.round((correctCount / totalAnswered) * 100) : 0;
+  let html = `
+    <div class="title-main" style="font-size:24px;margin:8px 0 4px;">THE END</div>
+    <div style="text-align:center;color:#fff;font-size:15px;font-weight:bold;margin-bottom:10px;">${title}</div>
+    <div class="card">
+      ${desc}<br><br>
+      📊 <b>戰績：</b>答對 <b>${correctCount} / ${totalAnswered}</b> 題（正確率 ${acc}%）<br>
+      💚 HP：<b>${Math.round(hp)}/${Math.round(maxHp)}</b> ｜ ❤ 好感：<b>${love}</b> ｜ 🔥 殺氣：<b>${rage}</b>
+      <div class="achieve-badge ${chestOpened ? 'achieve-unlocked' : 'achieve-locked'}">
+        ${chestOpened ? '🏆 隱藏成就：【勇者】（見證范增三振舞）' : '🔒 隱藏成就：【勇者】（未解鎖）'}
+      </div>
+    </div>
+    ${!isDead && Math.round(hp) >= 175 ? `
+    <div class="ending-dance">
+      <img src="${ENDING_DANCE_SRC}" alt="滿血結局彩蛋動畫">
+      <div>🎉 HP 175 滿血通關！</div>
+    </div>` : ''}
+    <div class="card" style="border-color:var(--border-gold);">
+      <div class="card-title">📜 歷史最終結局</div>
+      <b>・項羽（烏江自刎）：</b>鴻門宴錯失良機、縱虎歸山。四年後垓下之戰陷入四面楚歌，霸王別姬後突圍至烏江邊，自覺「無顏見江東父老」，拒渡烏江並自刎身亡。<br><br>
+      <b>・劉邦（統一天下稱帝）：</b>成功脫身回營立誅曹無傷。日後重用韓信、張良、蕭何與陳平，最終在垓下大敗項羽，統一天下建立漢朝，是為漢高祖。
+    </div>`;
+  if (wrongList.length > 0) {
+    html += `<div style="font-weight:bold;margin-top:10px;color:#ff7675;">📝 錯題回顧（${wrongList.length}題）</div>`;
+    wrongList.forEach((w, i) => { html += `<div class="wrong-item"><b>${i + 1}. ${w.q}</b><br>正解：${w.ans}<br>${w.exp}</div>`; });
+  }
+  html += `<button id="replay-btn" class="next-btn" type="button" style="margin:14px 0 24px;">重新挑戰</button>`;
+  m.innerHTML = html;
+  safeBind('replay-btn', 'click', () => { m.classList.add('hidden'); resetGame(); showPrologue(); });
+}
+// ================= 主迴圈與 8-bit 繪圖 =================
+function update() {
+  tick++;
+  if (shake > 0) shake--;
+  if (seatCooldown > 0) seatCooldown--;
+  if (animTimer > 0) { animTimer--; if (animTimer === 0) activeAnim = null; }
+
+  if (started && !locked && !eggPlaying) {
+    const sp = 1.9;
+    let moved = false;
+    if (keys.up) { player.y -= sp; player.dir = 'up'; moved = true; }
+    if (keys.down) { player.y += sp; player.dir = 'down'; moved = true; }
+    if (keys.left) { player.x -= sp; player.dir = 'left'; moved = true; }
+    if (keys.right) { player.x += sp; player.dir = 'right'; moved = true; }
+    player.x = Math.max(24, Math.min(296, player.x));
+    player.y = Math.max(36, Math.min(226, player.y));
+    if (moved) { player.step++; if (player.step % 12 === 0) sfx.step(); }
+
+    if (currentScene === 'chu_feast' && seatCooldown === 0) {
+      if (player.x < 56 && player.y > 76 && player.y < 152) {
+        seatCooldown = 120; rage = Math.min(100, rage + 15); love -= 5; shake = 8; sfx.bad(); updateHUD();
+        player.x = 112;
+        showQuickToast('大膽沛公！這裡是「項王、項伯東嚮坐」的最尊之位，豈容你亂坐？（好感-5、怒氣+15）', '范增怒罵');
+        if (rage >= 100) showEnding(true);
+      } else if (player.y < 48 && player.x > 118 && player.x < 178) {
+        seatCooldown = 120; rage = Math.min(100, rage + 10); love -= 3; shake = 5; sfx.bad(); updateHUD();
+        player.y = 75;
+        showQuickToast('這是亞父（范增）的南嚮次位！連座次尊卑都沒背熟嗎？（好感-3、怒氣+10）', '衛士攔阻');
+        if (rage >= 100) showEnding(true);
+      }
+    }
+  }
+}
+
+// ================= 主迴圈：邏輯固定每秒 60 次，畫面交給 3D 引擎 =================
+function viewState() {
+  const heal = getActiveHealChest();
+  return {
+    scene: currentScene, stages: STAGES, stageIdx: currentStageIdx, player,
+    moving: started && !locked && !eggPlaying && (keys.up || keys.down || keys.left || keys.right),
+    chests: [isChestVisible() ? CHEST : null, heal],
+    anim: activeAnim, shake
+  };
+}
+let last = performance.now(), acc = 0;
+function loop(now) {
+  acc = Math.min(acc + (now - last), 100);
+  last = now;
+  while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
+  world.render(viewState(), now / 1000);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
